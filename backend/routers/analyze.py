@@ -27,6 +27,7 @@ from backend.schemas.analyze import (
     VideoAnalysis,
     ViralClip,
 )
+from backend.routers.dj_analyze import dj_analyze_stream
 from backend.services.ai_service import (
     KNOWN_FLASH_MODELS,
     get_flash_models_for_key,
@@ -334,6 +335,10 @@ async def list_openrouter_models_endpoint(
 @router.post("/api/analyze")
 async def analyze_video(request: AnalyzeRequest):
     """Stream real-time progress via Server-Sent Events, then deliver the final result."""
+
+    if request.mode == "dj":
+        return StreamingResponse(dj_analyze_stream(request), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"})
 
     async def stream():
         api_provider = (request.api_provider or "gemini").lower().strip()

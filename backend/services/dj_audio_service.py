@@ -83,7 +83,8 @@ def extract_audio(src: Path, out_wav: Path) -> Path:
     except FileNotFoundError as e:
         raise AudioDecodeError("ffmpeg not found on PATH") from e
     except subprocess.CalledProcessError as e:
-        raise AudioDecodeError(f"ffmpeg failed to decode {src.name}: {e.stderr.strip()[-300:]}") from e
+        last = (e.stderr.strip().splitlines() or ["unknown error"])[-1]
+        raise AudioDecodeError(f"ffmpeg failed to decode {src.name}: {last}") from e
     return out_wav
 
 

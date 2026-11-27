@@ -38,6 +38,8 @@ export interface ViralClip {
   title_suggestion?: string;
   caption_suggestion?: string;
   hashtag_suggestion?: string;
+  bpm?: number | null;
+  kind?: 'drop' | 'build' | 'peak' | null;
 }
 
 export interface AnalyzeResponse {
