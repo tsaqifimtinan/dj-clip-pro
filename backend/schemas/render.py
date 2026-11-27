@@ -42,6 +42,9 @@ class RenderSettingsModel(BaseModel):
     hook_sfx_volume: Optional[float] = 100.0
     # Raw Audio / Voice Boost
     original_audio_volume: Optional[float] = 100.0
+    # Audio polish (DJ mode turns these on; off for the transcript path)
+    audio_fade_sec: Optional[float] = 0.0   # fade in/out length, 0 = off
+    loudnorm: Optional[bool] = False         # EBU R128 single-pass to -14 LUFS
     # Watermark
     watermark_enabled: Optional[bool] = False
     watermark_type: Optional[str] = "image"

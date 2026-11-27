@@ -3598,6 +3598,85 @@ def _run_ffmpeg_command_with_progress(
     return process.returncode, stderr_text
 
 
+LOUDNORM_I = -14.0    # LUFS, short-form platform target
+LOUDNORM_TP = -1.0    # dBTP ceiling
+
+
+def build_audio_polish_chain(
+    src_label: str,
+    fade: float,
+    loudnorm: bool,
+    stream_end: Optional[float],
+    measured: Optional[Dict[str, str]] = None,
+) -> Optional[Tuple[str, str]]:
+    """Pure: returns (filter_chain, out_label) for fades + loudness normalisation, or None if nothing to do.
+
+    stream_end: end of the shorter of the input's audio/video streams. None skips the fade (no safe place for it).
+    measured: loudnorm first-pass JSON over the mixed audio. With it, apply ONE constant gain toward -14 LUFS,
+    capped so true peak stays <= -1 dBTP. Without it, fall back to single-pass loudnorm.
+    Why not loudnorm's own linear=true: it silently reverts to dynamic when the boost would breach the TP target
+    (common on hot DJ masters), and dynamic gain flattened a quiet build -> drop from 16.0 to ~7-9 dB of contrast.
+    """
+    steps: List[str] = []
+    if loudnorm:
+        if measured:
+            gain = min(LOUDNORM_I - float(measured["input_i"]), LOUDNORM_TP - float(measured["input_tp"]))
+            steps.append(f"volume={gain:.2f}dB")
+        else:
+            steps += [f"loudnorm=I={LOUDNORM_I:g}:TP={LOUDNORM_TP:g}:LRA=11", "aresample=48000"]   # 192 kHz internally
+    if fade > 0 and stream_end and stream_end > 0.2:
+        # -shortest ends the file with whichever stream ends first. Trim the audio 50 ms under the shorter stream
+        # so audio ends first and the fade-out is never cut off.
+        end_t = stream_end - 0.05
+        fade = min(fade, stream_end / 4)
+        steps += [f"atrim=end={end_t:.3f}", f"afade=t=in:st=0:d={fade:.3f}",
+                  f"afade=t=out:st={max(0.0, end_t - fade):.3f}:d={fade:.3f}"]
+    if not steps:
+        return None
+    return f"{src_label}{','.join(steps)}[a_polished]", "[a_polished]"
+
+
+def _probe_stream_end(video_path: str, fallback_dur: float) -> Optional[float]:
+    """Shorter of the audio/video stream durations, else container duration, else fallback_dur, else None."""
+    try:
+        out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,duration",
+                              "-of", "csv=p=0", str(video_path)],
+                             capture_output=True, text=True, timeout=10).stdout.split()
+        durs = []
+        for row in out:
+            try:
+                durs.append(float(row.split(",")[1]))
+            except (IndexError, ValueError):   # mkv/webm streams report "N/A"
+                pass
+        if durs:
+            return min(durs)
+    except (subprocess.TimeoutExpired, OSError, ValueError) as e:
+        logger.warning(f"Stream duration probe failed for {video_path}: {e}")
+    try:
+        meta_dur = float(get_video_file_metadata(video_path).get("duration") or 0.0)
+        if meta_dur > 0:
+            return meta_dur
+    except (subprocess.TimeoutExpired, OSError, ValueError) as e:
+        logger.warning(f"Metadata duration fallback failed for {video_path}: {e}")
+    return fallback_dur if fallback_dur and fallback_dur > 0 else None
+
+
+def _measure_loudness(input_args: List[str], audio_chains: List[str], src_label: str, timeout: int) -> Optional[Dict[str, str]]:
+    """loudnorm first pass over the mixed audio only. None on failure (caller falls back to single-pass)."""
+    graph = ";".join([*audio_chains, f"{src_label}loudnorm=I={LOUDNORM_I:g}:TP={LOUDNORM_TP:g}:LRA=11:print_format=json[ln_meas]"])
+    try:
+        err = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", *input_args, "-filter_complex", graph,
+                              "-map", "[ln_meas]", "-f", "null", "-"],
+                             capture_output=True, text=True, timeout=timeout).stderr
+        data = json.loads(err[err.rindex("{"):err.rindex("}") + 1])
+        if data.get("input_i") not in (None, "-inf", "inf") and data.get("input_tp") not in (None, "-inf", "inf"):
+            return data
+        logger.warning("Loudness measurement returned no usable values (silent audio?)")
+    except (subprocess.TimeoutExpired, OSError, ValueError) as e:
+        logger.warning(f"Loudness measurement pass failed, using single-pass loudnorm: {e}")
+    return None
+
+
 def render_clip_to_mp4(
     video_path: str,
     output_mp4_path: str,
@@ -3635,6 +3714,9 @@ def render_clip_to_mp4(
     original_audio_volume: float = 1.0,
     # Hardware acceleration selection ('auto', 'nvenc', 'amf', 'qsv', 'cpu')
     hardware_accel: Optional[str] = "auto",
+    # Audio polish: fade in/out length in seconds (0 = off) and EBU R128 loudness normalisation
+    audio_fade_sec: float = 0.0,
+    loudnorm: bool = False,
     title_y_percent: Optional[float] = None,
     crop_x_percent: Optional[float] = None,
     title_x_percent: Optional[float] = 50.0,
@@ -3784,6 +3866,7 @@ def render_clip_to_mp4(
                 out_video_map = "[v_watermarked]"
 
     # 2. Audio Processing (Original Audio with Boost, BGM with start offset, and Hook SFX at frame 0)
+    audio_chain_start = len(filter_chains)   # audio-only chains below; reused by the loudness measurement pass
     audio_inputs_to_mix = []
     has_orig_audio = check_has_audio(video_path)
     if has_orig_audio:
@@ -3841,6 +3924,20 @@ def render_clip_to_mp4(
             out_audio_map = "[a_final]"
     else:
         out_audio_map = "0:a:0?"
+
+    # Audio polish runs after the mix and before encoding, so it is identical for NVENC/AMF/QSV and libx264.
+    fade = max(0.0, float(audio_fade_sec or 0.0))
+    if (fade > 0 or loudnorm) and out_audio_map != "0:a:0?":
+        src_label = out_audio_map if out_audio_map.startswith("[") else f"[{out_audio_map}]"
+        stream_end = _probe_stream_end(video_path, dur) if fade > 0 else None
+        measured = None
+        if loudnorm:
+            measured = _measure_loudness(["-i", str(video_path), *extra_input_args],
+                                         filter_chains[audio_chain_start:], src_label, timeout=max(60, int(dur * 2)))
+        polish = build_audio_polish_chain(src_label, fade, loudnorm, stream_end, measured)
+        if polish:
+            filter_chains.append(polish[0])
+            out_audio_map = polish[1]
 
     final_filter_complex = ";".join(filter_chains)
 
