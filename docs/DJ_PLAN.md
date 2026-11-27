@@ -1,0 +1,145 @@
+# DJ Clip Pro — Phase 0 plan
+
+Read-only survey of the current analyze → render path, and what DJ mode must match.
+
+## 1. Transport: `/api/analyze` is SSE, not JSON
+
+`POST /api/analyze` (`backend/routers/analyze.py:334`) returns `StreamingResponse(media_type="text/event-stream")`.
+HTTP status is always 200. Every message is `data: <json>\n\n` (`backend/utils/sse.py`). Three event kinds:
+
+| Event | Shape | Frontend handling (`src/hooks/useVideoAnalysis.ts:416-480`) |
+|---|---|---|
+| progress | `{step: 1-4, step_progress: 0-100, overall_progress: 0-100, stage: str, detail: str, message: str, model?: str}` | drives the 4-step progress UI |
+| error | `{error: str, status: int}` | `throw new Error(event.error)`; `status` is ignored |
+| done | `{done: true, result: AnalyzeResponse}` | `setResult(result)` |
+
+**Consequence for "map typed exceptions to HTTP 422/500":** a status cannot change once the stream has started. DJ mode will
+emit `{"error": ..., "status": 422}` (`NoMomentsFound`, `AudioDecodeError`) or `500` (anything else) as an error event,
+the same way the existing path does. No real HTTP 4xx/5xx is sent.
+
+## 2. Request schema — `AnalyzeRequest` (`backend/schemas/analyze.py`)
+
+| Field | Type | Default | Used in DJ mode? |
+|---|---|---|---|
+| url | str | required | yes: YouTube URL, upload saved name, `/api/video/<name>`, or Google Drive link |
+| duration | str | `"30s"` | no (replaced by `dj.min_len/max_len`) |
+| api_key | str? | None | only as the `"mock"` switch |
+| api_provider | str? | `"gemini"` | no |
+| openrouter_key | str? | None | no |
+| openrouter_model | str? | None | no |
+| model | str? | `"gemini-2.0-flash"` | no |
+| custom_prompt | str? | None | no |
+| range_start / range_end | float? | None | yes: restrict detection to this window (cheap) |
+| subtitles / subtitles_filename | str? | None | no |
+| target_clip_count | int \| str? | None | no (replaced by `dj.max_clips`) |
+| proxy | str? | None | yes: passed to yt-dlp |
+| cookies | str? | None | yes: passed to yt-dlp |
+| transcript_language | str? | `"id"` | no |
+
+**Phase 2 additions** (additive, so old clients keep working):
+```python
+mode: Literal["transcript", "dj"] = "transcript"
+dj: Optional[DjOptions] = None   # min_len, max_len, max_clips, min_gap, snap_to_bar, pre_roll_bars, post_roll_bars
+```
+The API-key check at `analyze.py:345-351` runs first today, so DJ mode must branch **before** it.
+
+## 3. Response schema — `AnalyzeResponse`
+
+| Field | Type | DJ mode value |
+|---|---|---|
+| video_id | str | YouTube id, or upload file stem |
+| title | str | from yt-dlp metadata / filename |
+| channel | str? | uploader / `"Local Upload"` |
+| duration | float | seconds |
+| heatmap | `[{start_time, end_time, value}]` | **energy curve from the detector** (~100 points, 0-1). `HeatmapTimeline` gives us a sparkline for free. |
+| summary | str | e.g. `"128 BPM set · 8 drops, 2 peaks found"` |
+| clips | `ViralClip[]` | see below |
+| transcript | `TranscriptLine[]?` | `[]` |
+| model | str? | `"dj-audio-v1"` (shown in the UI as the engine name) |
+| video_url | str? | same rule as now: `None` for YouTube, `/api/video/<name>` for uploads |
+| source_type | str? | `"youtube"` / `"upload"` / `"gdrive"` |
+
+`ViralClip`, all fields required unless noted:
+
+| Field | Type | DJ mode value |
+|---|---|---|
+| title | str | `"Drop @ 12:34"` / `"Build-up @ 12:34"` / `"Peak @ 12:34"` |
+| start_time | float | bar-snapped start (drop bar − pre_roll_bars) |
+| end_time | float | bar-snapped end, length clamped to `[min_len, max_len]` |
+| hook_time | float | the drop/peak timestamp itself (UI jumps here) |
+| virality_score | **int** | detector score 0-100 |
+| key_quotes | list[str] | `[]` (see open question 1) |
+| transcript | str | `""` |
+| title_suggestion | str | same as title |
+| caption_suggestion | str | `""` |
+| hashtag_suggestion | str | `"#djset #techno"`-style static tags, or `""` |
+
+## 4. Call chain today
+
+```
+SourceInputTab ─▶ useVideoAnalysis.handleAnalyze
+   ├─ upload: browser extracts audio (extractAudioFromVideoClient) ─▶ POST /api/upload-video (audio only, saved to UPLOADS_DIR)
+   └─ POST /api/analyze {url, ...}  (SSE)
+        analyze.py
+        ├─ source resolve: gdrive → download_google_drive_video | upload → _find_video_file_on_disk | youtube → extract_video_id
+        ├─ step 1: metadata  (fetch_video_metadata [yt-dlp, includes "most replayed" heatmap] | get_video_file_metadata)
+        ├─ step 2: heatmap   (YouTube heatmap | compute_audio_energy_heatmap for uploads)
+        ├─ step 3: transcript (YT captions / Supadata / Whisper)        ← DJ mode skips
+        ├─ step 4: Gemini/OpenRouter clip picking + heuristics           ← DJ mode replaces with analyze_set()
+        └─ done event: AnalyzeResponse
+   ◀─ setResult → RecommendedClipsTab (list, heatmap, score, hook) → select clips
+ClipStudio ─▶ useBatchRender ─▶ POST /api/render-batch {video_url, video_id, clips[], settings, transcript}
+        render_service.render_single_batch_clip
+        ├─ download_clip_segment(start_time, end_time)   ← only start/end/title fields are read from each clip
+        ├─ transcribe_clip_words + generate_ass_file      ← skipped when subtitles_enabled=false or caption_style="none"
+        └─ render_clip_to_mp4(enable_face_tracking, aspect_ratio, background_style, ...)
+```
+
+DJ mode needs no render-service changes for captions or face tracking. The frontend sends `subtitles_enabled=false`,
+`caption_style="none"`, `enable_face_tracking=false`, `aspect_ratio="9:16"` and `background_style="blurred"`. These
+fields already exist on `RenderSettingsModel`. Phase 3's `afade` and `loudnorm` do need a small audio-filter change in
+`video_engine.py`, which the rules allow.
+
+## 5. DJ-mode reuse map
+
+| Need | Existing code |
+|---|---|
+| YouTube audio download + cache | `youtube_service.download_youtube_audio_file(video_id, ...)`, which already caches `TEMP_DIR/yt_audio_<id>.*` (audio only, a much better fit than `download_service`'s 1080p video jobs) |
+| Metadata + most-replayed heatmap | `youtube_service.fetch_video_metadata` |
+| Heatmap blending | `utils/heatmap.get_average_heatmap_value(start, end, heatmap)` |
+| Upload / GDrive resolution | the source-resolution block in `analyze.py:354-425`; I'll extract it into a helper used by both modes |
+| Local file upload (Phase 5) | **already exists**: `POST /api/upload-video` (`routers/media.py:82`) with an extension allow-list incl. wav/mp3/flac, a size cap (`MAX_VIDEO_UPLOAD_BYTES`), and `UPLOADS_DIR` storage. Phase 5 shrinks to: verify DJ mode works with it, plus temp cleanup. |
+| SSE helper | `utils/sse._sse` |
+
+## 6. Frontend fields actually read
+
+- `ViralClip`: `title`, `title_suggestion`, `start_time`, `end_time`, `hook_time`, `virality_score`, `key_quotes`,
+  `transcript`, `caption_suggestion`, `hashtag_suggestion` (`RecommendedClipsTab`, `useClipActions`, `useClipFilters`,
+  `useBatchRender`, `ClipStudioSection`).
+- `AnalyzeResponse`: `video_id`, `title`, `duration`, `heatmap`, `summary`, `clips`, `transcript`, `model`, `video_url`,
+  `source_type`. `channel` is never read.
+- `virality_score` is used for sorting/filtering in `useClipFilters`, so it must stay an int 0-100.
+- The results cache is localStorage keyed by `cheat_clip_cache_<id>_<duration>_model_...`. DJ mode needs `_dj` in the key,
+  or a cached transcript result would be served for a DJ request.
+
+## 7. Environment
+
+- System Python is 3.13, with 3.14 under Homebrew. No 3.10–3.12 is installed. `uv` is available:
+  `uv venv --python 3.12 venv` downloads a managed 3.12. I'll use that in Phase 1.
+- `ffmpeg` is on PATH (Homebrew).
+- Both `requirements.txt` and `backend/requirements.txt` exist, are near-identical, and pin torch/whisper/opencv
+  (Phase 6 cleanup touches both).
+- Tests live in top-level `tests/`, not `backend/tests/`. I'll put the new test at `backend/tests/` as asked unless you prefer `tests/`.
+
+## Decisions (approved 2026-11-28)
+
+1. `ViralClip` gains optional `bpm: float | None = None` and `kind: Literal["drop","build","peak"] | None = None`
+   (mirrored in `src/types.ts`). The transcript path leaves them unset. `key_quotes` is not used for this.
+2. DJ mock: `mode="dj"` + `api_key="mock"` returns 3 fixed moments (bpm/kind set) and does no download or audio work.
+3. Tests go wherever pytest discovers them, in a single test root (see Phase 1 commit).
+4. SSE errors: `AudioDecodeError` and `NoMomentsFound` emit status 422; unexpected errors emit 500.
+5. DJ mode downloads via `download_youtube_audio_file` and reuses the `yt_audio_<id>.*` cache, never `download_service`.
+6. The detector's energy curve goes in `heatmap`.
+7. Cache keys: frontend `..._dj_<hash(min_len,max_len,max_clips,snap_to_bar)>`; server-side detector cache keyed by
+   video id + the same options hash.
+8. venv: `uv venv --python 3.12 venv`.
