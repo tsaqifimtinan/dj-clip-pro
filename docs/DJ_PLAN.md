@@ -140,6 +140,15 @@ fields already exist on `RenderSettingsModel`. Phase 3's `afade` and `loudnorm` 
 4. SSE errors: `AudioDecodeError` and `NoMomentsFound` emit status 422; unexpected errors emit 500.
 5. DJ mode downloads via `download_youtube_audio_file` and reuses the `yt_audio_<id>.*` cache, never `download_service`.
 6. The detector's energy curve goes in `heatmap`.
-7. Cache keys: frontend `..._dj_<hash(min_len,max_len,max_clips,snap_to_bar)>`; server-side detector cache keyed by
-   video id + the same options hash.
+7. Cache keys: frontend `..._dj_<hash(min_len,max_len,max_clips,snap_to_bar)>`. Server-side, the detector's
+   features are cached per video id only (stamped with `DETECTOR_VERSION`), and moments are re-picked from them on
+   every request, so option changes need no recompute.
 8. venv: `uv venv --python 3.12 venv`.
+
+## Open items
+
+- **Merged render joins are hard cuts.** `render_merged_batch_clips` concatenates segments with the `concat` filter, then
+  applies fades/loudness once to the final audio. Option: an `acrossfade` of ~0.3 s at each join, behind a render
+  setting that is off by default. See the TODO in `backend/services/render_service.py`.
+- **Browser render path has no fades or loudness gain.** It is the UI default for uploads, for any deployed
+  (non-localhost) instance, and on local machines without an NVENC/AMF/QSV GPU. To be decided before Phase 4.

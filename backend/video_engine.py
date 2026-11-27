@@ -3599,7 +3599,8 @@ def _run_ffmpeg_command_with_progress(
 
 
 LOUDNORM_I = -14.0    # LUFS, short-form platform target
-LOUDNORM_TP = -1.0    # dBTP ceiling
+LOUDNORM_TP = -1.5    # dBTP ceiling; 0.5 dB below -1 leaves room for AAC inter-sample overshoot
+LOUDNORM_MAX_BOOST = 12.0   # dB; never lift a very quiet clip further than this (it would just be noise)
 
 
 def build_audio_polish_chain(
@@ -3620,8 +3621,9 @@ def build_audio_polish_chain(
     steps: List[str] = []
     if loudnorm:
         if measured:
-            gain = min(LOUDNORM_I - float(measured["input_i"]), LOUDNORM_TP - float(measured["input_tp"]))
-            steps.append(f"volume={gain:.2f}dB")
+            gain = _two_pass_gain(measured)
+            if gain is not None:
+                steps.append(f"volume={gain:.2f}dB")
         else:
             steps += [f"loudnorm=I={LOUDNORM_I:g}:TP={LOUDNORM_TP:g}:LRA=11", "aresample=48000"]   # 192 kHz internally
     if fade > 0 and stream_end and stream_end > 0.2:
@@ -3634,6 +3636,19 @@ def build_audio_polish_chain(
     if not steps:
         return None
     return f"{src_label}{','.join(steps)}[a_polished]", "[a_polished]"
+
+
+def _two_pass_gain(measured: Dict[str, str]) -> Optional[float]:
+    """Constant gain toward LOUDNORM_I, capped by true-peak headroom and LOUDNORM_MAX_BOOST. None = skip."""
+    try:
+        i, tp = float(measured["input_i"]), float(measured["input_tp"])
+    except (KeyError, TypeError, ValueError):
+        i = tp = float("nan")
+    if not (math.isfinite(i) and math.isfinite(tp)):
+        logger.warning(f"Skipping loudness gain: measured I={measured.get('input_i')} TP={measured.get('input_tp')} "
+                       "(silent or near-silent clip)")
+        return None
+    return min(LOUDNORM_I - i, LOUDNORM_TP - tp, LOUDNORM_MAX_BOOST)
 
 
 def _probe_stream_end(video_path: str, fallback_dur: float) -> Optional[float]:
@@ -3669,9 +3684,9 @@ def _measure_loudness(input_args: List[str], audio_chains: List[str], src_label:
                               "-map", "[ln_meas]", "-f", "null", "-"],
                              capture_output=True, text=True, timeout=timeout).stderr
         data = json.loads(err[err.rindex("{"):err.rindex("}") + 1])
-        if data.get("input_i") not in (None, "-inf", "inf") and data.get("input_tp") not in (None, "-inf", "inf"):
-            return data
-        logger.warning("Loudness measurement returned no usable values (silent audio?)")
+        if "input_i" in data and "input_tp" in data:
+            return data   # may be -inf for silence; _two_pass_gain decides
+        logger.warning("Loudness measurement returned no input_i/input_tp")
     except (subprocess.TimeoutExpired, OSError, ValueError) as e:
         logger.warning(f"Loudness measurement pass failed, using single-pass loudnorm: {e}")
     return None

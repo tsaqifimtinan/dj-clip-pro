@@ -585,6 +585,8 @@ async def render_merged_batch_clips(
             part_paths.append(p_path)
 
         # 2. Concatenate raw video segments
+        # TODO(dj): joins are hard cuts; audio fades/loudness apply once to the merged result. Add an optional
+        # ~0.3 s acrossfade per join (off by default). Tracked in docs/DJ_PLAN.md "Open items".
         if is_batch_cancelled(batch_id):
             clip_status["status"] = "cancelled"
             clip_status["error_message"] = "Cancelled by user"

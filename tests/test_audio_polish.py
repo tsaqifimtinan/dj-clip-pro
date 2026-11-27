@@ -49,7 +49,7 @@ def test_fade_clamped_and_trim_under_stream_end():
 def test_no_probe_result_skips_fade_keeps_loudnorm():
     chain, _ = build_audio_polish_chain("[a]", 0.3, True, None)
     assert "afade" not in chain and "atrim" not in chain
-    assert "loudnorm=I=-14:TP=-1:LRA=11" in chain and "aresample=48000" in chain
+    assert "loudnorm=I=-14:TP=-1.5:LRA=11" in chain and "aresample=48000" in chain
 
 
 def test_fade_only_without_probe_is_none():
@@ -58,13 +58,28 @@ def test_fade_only_without_probe_is_none():
 
 def test_two_pass_is_one_constant_gain():
     chain, _ = build_audio_polish_chain("[a]", 0.0, True, None, MEASURED)
-    assert chain == "[a]volume=-1.69dB[a_polished]"          # -14 - (-12.31); TP headroom allows it
+    assert chain == "[a]volume=-1.69dB[a_polished]"          # -14 - (-12.31); TP headroom (-1.5 dBTP) allows it
 
 
 def test_two_pass_gain_capped_by_true_peak():
-    hot = {**MEASURED, "input_i": "-15.31", "input_tp": "-0.20"}  # wants +1.31 dB, peaks allow only -0.80
+    hot = {**MEASURED, "input_i": "-15.31", "input_tp": "-0.20"}  # wants +1.31 dB, peaks allow only -1.30
     chain, _ = build_audio_polish_chain("[a]", 0.0, True, None, hot)
-    assert "volume=-0.80dB" in chain
+    assert "volume=-1.30dB" in chain
+
+
+def test_two_pass_boost_capped_at_12db():
+    quiet = {**MEASURED, "input_i": "-40.0", "input_tp": "-25.0"}  # wants +26 dB, peaks allow +23.5
+    chain, _ = build_audio_polish_chain("[a]", 0.0, True, None, quiet)
+    assert "volume=12.00dB" in chain
+
+
+@pytest.mark.parametrize("bad_i", ["-inf", "nan", "inf", "garbage"])
+def test_non_finite_measurement_skips_gain(bad_i, caplog):
+    silent = {**MEASURED, "input_i": bad_i}
+    assert build_audio_polish_chain("[a]", 0.0, True, None, silent) is None
+    chain, _ = build_audio_polish_chain("[a]", 0.3, True, 10.0, silent)   # fades still apply
+    assert "volume" not in chain and "nan" not in chain and "afade" in chain
+    assert "Skipping loudness gain" in caplog.text
 
 
 # ---- ffmpeg-backed ---------------------------------------------------------------------------------------
