@@ -96,6 +96,10 @@ async def _run(request: AnalyzeRequest) -> AsyncIterator[str]:
     heatmap: list[dict] = []
     src: Path | None = None
     yield _progress(1, 10, 5, "Resolving Source", "Resolving DJ set source...")
+    if request.range_start is not None or request.range_end is not None:
+        msg = "Search range is not supported in DJ mode yet; analyzing the whole set."
+        logger.warning(f"DJ mode: ignoring range_start={request.range_start} range_end={request.range_end}")
+        yield _sse({"warning": msg, "step": 1, "stage": "Range Ignored", "detail": msg, "message": msg})
 
     if is_google_drive_url(url):
         src = await asyncio.to_thread(download_google_drive_video, url, None)
@@ -117,9 +121,9 @@ async def _run(request: AnalyzeRequest) -> AsyncIterator[str]:
     yield _progress(1, 100, 20, "Source Ready", f"Loaded \"{title[:45]}\"")
 
     cache = _features_path(video_id)
-    if cache.exists():
+    features = await asyncio.to_thread(load_features, cache)
+    if features is not None:
         yield _progress(3, 100, 75, "Cached Analysis", "Reusing cached audio features for this set.")
-        features = await asyncio.to_thread(load_features, cache)
     else:
         if src is None:
             yield _progress(2, 30, 30, "Downloading Audio", "Downloading audio track from YouTube...")

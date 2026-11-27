@@ -115,3 +115,36 @@ def test_garbage_raises_decode_error(tmp_path: Path):
     bad.write_bytes(b"not audio at all" * 100)
     with pytest.raises(AudioDecodeError):
         extract_audio(bad, tmp_path / "out.wav")
+
+
+def test_stale_feature_cache_is_recomputed_via_router(track_wav: Path):
+    import json
+    import shutil
+    from dataclasses import asdict, replace
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from backend.config import UPLOADS_DIR
+    from backend.routers.analyze import router
+    from backend.routers.dj_analyze import _features_path
+    from backend.services.dj_audio_service import DETECTOR_VERSION
+
+    upload = UPLOADS_DIR / "upload_d1ca7e5700_cache_test.wav"
+    cache = _features_path(upload.stem)
+    UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+    shutil.copy(track_wav, upload)
+    stale = replace(compute_features(track_wav), bpm=1.0)          # obviously wrong value
+    np.savez(cache, version=DETECTOR_VERSION - 1, **asdict(stale))
+    try:
+        app = FastAPI()
+        app.include_router(router)
+        body = TestClient(app).post("/api/analyze", json={
+            "url": upload.name, "mode": "dj", "range_start": 10}).text
+        events = [json.loads(line[6:]) for line in body.splitlines() if line.startswith("data: ")]
+        assert any("warning" in e for e in events), "range_start must surface a warning"
+        result = next(e["result"] for e in events if e.get("done"))
+        assert abs(result["clips"][0]["bpm"] - BPM) < 3            # recomputed, not the stale 1.0
+        with np.load(cache) as z:
+            assert int(z["version"]) == DETECTOR_VERSION and float(z["bpm"]) > 100
+    finally:
+        upload.unlink(missing_ok=True)
+        cache.unlink(missing_ok=True)

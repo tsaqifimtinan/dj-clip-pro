@@ -10,6 +10,7 @@ import librosa
 import numpy as np
 import soundfile as sf
 
+DETECTOR_VERSION = 1                   # bump whenever compute_features output changes; stale caches are recomputed
 SR = 22050
 N_FFT = 2048
 HOP = 512
@@ -169,12 +170,18 @@ def compute_features(wav: Path) -> SetFeatures:
 
 
 def save_features(f: SetFeatures, path: Path) -> None:
-    np.savez(path, **asdict(f))
+    np.savez(path, version=DETECTOR_VERSION, **asdict(f))
 
 
-def load_features(path: Path) -> SetFeatures:
-    with np.load(path) as z:
-        return SetFeatures(**{k: (float(z[k]) if z[k].ndim == 0 else z[k]) for k in z.files})
+def load_features(path: Path) -> SetFeatures | None:
+    """None when the cache is missing, unreadable, or from another DETECTOR_VERSION (caller recomputes)."""
+    try:
+        with np.load(path) as z:
+            if "version" not in z.files or int(z["version"]) != DETECTOR_VERSION:
+                return None
+            return SetFeatures(**{k: (float(z[k]) if z[k].ndim == 0 else z[k]) for k in z.files if k != "version"})
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def energy_curve(f: SetFeatures, points: int = 100) -> list[dict]:
