@@ -7,17 +7,14 @@ from collections import Counter
 from pathlib import Path
 from typing import AsyncIterator
 
-import numpy as np
-
 from backend.config import TEMP_DIR, logger
 from backend.schemas.analyze import AnalyzeRequest, AnalyzeResponse, DjOptions, HeatmapPoint, ViralClip
 from backend.services.dj_audio_service import (
     AudioDecodeError, DjConfig, Moment, NoMomentsFound, compute_features, energy_curve, extract_audio,
-    load_features, pick_moments, save_features,
+    heatmap_bonus, load_features, pick_moments, save_features,
 )
 from backend.services.gdrive_service import download_google_drive_video, is_google_drive_url
 from backend.services.youtube_service import download_youtube_audio_file, fetch_video_metadata
-from backend.utils.heatmap import get_average_heatmap_value
 from backend.utils.sse import _sse
 from backend.utils.text import extract_video_id
 
@@ -141,10 +138,7 @@ async def _run(request: AnalyzeRequest) -> AsyncIterator[str]:
         await asyncio.to_thread(save_features, features, cache)
 
     cfg = DjConfig(**(request.dj or DjOptions()).model_dump())
-    bonus = None
-    if heatmap:
-        bar_len = 240.0 / features.bpm
-        bonus = np.array([get_average_heatmap_value(t, t + bar_len, heatmap) for t in features.bars])
+    bonus = heatmap_bonus(features, heatmap)
     moments = pick_moments(features, cfg, bonus)
     yield _progress(4, 100, 98, "Moments Picked", f"Found {len(moments)} moments at {features.bpm:.0f} BPM.")
 

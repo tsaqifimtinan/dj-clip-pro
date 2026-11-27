@@ -10,6 +10,8 @@ import librosa
 import numpy as np
 import soundfile as sf
 
+from backend.utils.heatmap import get_average_heatmap_value
+
 DETECTOR_VERSION = 1                   # bump whenever compute_features output changes; stale caches are recomputed
 SR = 22050
 N_FFT = 2048
@@ -192,6 +194,14 @@ def energy_curve(f: SetFeatures, points: int = 100) -> list[dict]:
     value = np.clip((level - lo) / (hi - lo + 1e-9), 0, 1)
     return [{"start_time": round(float(a), 2), "end_time": round(float(b), 2), "value": round(float(v), 3)}
             for a, b, v in zip(edges[:-1], edges[1:], value)]
+
+
+def heatmap_bonus(f: SetFeatures, heatmap: list[dict]) -> np.ndarray | None:
+    """Per-bar 0-1 YouTube "most replayed" value for pick_moments' bar_bonus, or None without a heatmap."""
+    if not heatmap:
+        return None
+    bar_len = 240.0 / f.bpm
+    return np.array([get_average_heatmap_value(float(t), float(t) + bar_len, heatmap) for t in f.bars])
 
 
 def _robust_z(x: np.ndarray) -> np.ndarray:
