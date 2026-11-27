@@ -64,6 +64,8 @@ npm install
 #### 2. Backend Dependencies
 We recommend setting up a Python virtual environment:
 
+> The project venv is created with [uv](https://docs.astral.sh/uv/), which fetches Python 3.12 if you don't have it: `uv venv --python 3.12 venv && uv pip install --python venv/bin/python -r backend/requirements.txt`.
+
 * **Windows:**
   ```powershell
   python -m venv venv
