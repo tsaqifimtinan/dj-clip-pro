@@ -8,7 +8,8 @@ import soundfile as sf
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from backend.services.dj_audio_service import (
-    AudioDecodeError, DjConfig, NoMomentsFound, analyze_set, extract_audio,
+    AudioDecodeError, DjConfig, NoMomentsFound, analyze_set, compute_features, extract_audio,
+    load_features, pick_moments, save_features,
 )
 
 SR = 44100                     # source rate; extract_audio must resample to 22050 mono
@@ -83,6 +84,23 @@ def test_drop_detected_within_one_bar(track_wav: Path):
     assert abs((top.hook - top.start) - cfg.pre_roll_bars * BAR) <= BAR
     hooks = sorted(m.hook for m in moments)
     assert all(b - a >= cfg.min_gap for a, b in zip(hooks, hooks[1:]))
+
+
+def test_quiet_intro_and_outro_yield_no_edge_moments(track_wav: Path):
+    # The track opens with 16 bars of quiet pad. With the score floor off, nothing may anchor
+    # in the first/last 2 detected bars (edge artifacts), and with it on, weak fallbacks are dropped.
+    f = compute_features(track_wav)
+    loose = pick_moments(f, DjConfig(min_score=1, max_clips=50, min_gap=5))
+    assert all(f.bars[2] <= m.hook <= f.bars[-3] for m in loose), [m.title for m in loose]
+    cfg = DjConfig()
+    assert all(m.score >= cfg.min_score for m in pick_moments(f, cfg))
+
+
+def test_features_cache_roundtrip(track_wav: Path, tmp_path: Path):
+    f = compute_features(track_wav)
+    save_features(f, tmp_path / "f.npz")
+    g = load_features(tmp_path / "f.npz")
+    assert pick_moments(f, DjConfig()) == pick_moments(g, DjConfig())
 
 
 def test_silence_raises_no_moments(tmp_path: Path):

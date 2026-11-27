@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import subprocess
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
 
@@ -20,6 +20,7 @@ JUMP_DB_FULL = 12.0                    # low-band jump at the drop
 BREAKDOWN_DB_FULL = 12.0               # low-band dip during a breakdown
 BUILD_Z_FULL = 6.0                     # summed z-score rise of rms + centroid + onset over the build
 SILENCE_DB = -60.0
+EDGE_BARS = 2
 
 Kind = Literal["drop", "build", "peak"]
 
@@ -45,7 +46,8 @@ class DjConfig:
     w_breakdown: float = 0.20
     w_build: float = 0.15
     w_peak: float = 0.20
-    min_score: int = 5
+    min_score: int = 25            # weaker moments are not returned as clips
+    w_heatmap: float = 0.2         # YouTube "most replayed" blend, when available
 
 
 @dataclass(frozen=True)
@@ -165,6 +167,25 @@ def compute_features(wav: Path) -> SetFeatures:
     )
 
 
+def save_features(f: SetFeatures, path: Path) -> None:
+    np.savez(path, **asdict(f))
+
+
+def load_features(path: Path) -> SetFeatures:
+    with np.load(path) as z:
+        return SetFeatures(**{k: (float(z[k]) if z[k].ndim == 0 else z[k]) for k in z.files})
+
+
+def energy_curve(f: SetFeatures, points: int = 100) -> list[dict]:
+    """Bar loudness resampled to `points` buckets, 0-1, in the HeatmapPoint shape."""
+    edges = np.linspace(0, f.duration, points + 1)
+    level = np.interp((edges[:-1] + edges[1:]) / 2, f.bars, f.rms_db)
+    lo, hi = np.percentile(f.rms_db, 5), f.rms_db.max()
+    value = np.clip((level - lo) / (hi - lo + 1e-9), 0, 1)
+    return [{"start_time": round(float(a), 2), "end_time": round(float(b), 2), "value": round(float(v), 3)}
+            for a, b, v in zip(edges[:-1], edges[1:], value)]
+
+
 def _robust_z(x: np.ndarray) -> np.ndarray:
     mad = np.median(np.abs(x - np.median(x))) * 1.4826
     return (x - np.median(x)) / (mad + 1e-9)
@@ -179,8 +200,10 @@ def bar_scores(f: SetFeatures, cfg: DjConfig) -> tuple[np.ndarray, list[Kind]]:
     """Score every bar 0-100 and label it with its dominant component."""
     n = len(f.bars)
     energy = _robust_z(f.rms_db) + _robust_z(f.centroid) + _robust_z(f.onset)
-    smooth = np.convolve(f.rms_db, np.ones(8) / 8, mode="same")
+    # Edge-pad: rms_db is negative, so zero-padding made the first/last bars look loud.
+    smooth = np.convolve(np.pad(f.rms_db, 4, mode="edge"), np.ones(8) / 8, mode="same")[4:-4]
     peak = np.argsort(np.argsort(smooth)) / max(n - 1, 1)          # percentile rank 0-1
+    peak[:EDGE_BARS] = peak[-EDGE_BARS:] = 0.0                      # no fallback peaks on the fade-in / fade-out
 
     scores = np.zeros(n)
     kinds: list[Kind] = []
@@ -210,10 +233,13 @@ def bar_scores(f: SetFeatures, cfg: DjConfig) -> tuple[np.ndarray, list[Kind]]:
     return scores, kinds
 
 
-def pick_moments(f: SetFeatures, cfg: DjConfig) -> list[Moment]:
+def pick_moments(f: SetFeatures, cfg: DjConfig, bar_bonus: np.ndarray | None = None) -> list[Moment]:
+    """bar_bonus: optional 0-1 per bar (e.g. YouTube most-replayed), blended in at cfg.w_heatmap."""
     if f.duration < cfg.min_len:
         raise NoMomentsFound(f"set is shorter than min_len ({f.duration:.0f}s < {cfg.min_len:.0f}s)")
     scores, kinds = bar_scores(f, cfg)
+    if bar_bonus is not None:
+        scores = (1 - cfg.w_heatmap) * scores + cfg.w_heatmap * 100 * np.clip(bar_bonus, 0, 1)
     bar_len = 240.0 / f.bpm
     labels = {"drop": "Drop", "build": "Build-up", "peak": "Peak"}
 
