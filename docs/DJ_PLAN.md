@@ -150,5 +150,28 @@ fields already exist on `RenderSettingsModel`. Phase 3's `afade` and `loudnorm` 
 - **Merged render joins are hard cuts.** `render_merged_batch_clips` concatenates segments with the `concat` filter, then
   applies fades/loudness once to the final audio. Option: an `acrossfade` of ~0.3 s at each join, behind a render
   setting that is off by default. See the TODO in `backend/services/render_service.py`.
-- **Browser render path has no fades or loudness gain.** It is the UI default for uploads, for any deployed
-  (non-localhost) instance, and on local machines without an NVENC/AMF/QSV GPU. To be decided before Phase 4.
+- ~~Browser render path has no fades or loudness gain.~~ Done in Phase 4b (below).
+
+## Phase 4b: browser audio polish
+
+- DJ uploads are decoded in the browser to **22.05 kHz mono** (the analysis rate, ~159 MB/h, 2 h = ~318 MB, under the
+  4 GB upload cap). Transcript mode keeps 16 kHz.
+- `ViralClip.gain_db`: measured at analysis time per clip from the native-rate audio (YouTube `yt_audio_<id>.*`, Drive
+  download) with the render's own loudnorm first pass + `_two_pass_gain` (`video_engine.measure_clip_gain`). Uploads
+  get `null` (the uploaded copy is the 22 kHz analysis file).
+- Browser renders: `gain = clip.gain_db ?? POST /api/dj/measure-gain(clip audio)`, then 0.3 s linear fades
+  (`src/utils/djAudioPolish.ts`). WebCodecs applies them to the clip PCM; WASM decodes the clip audio once and adds
+  the server's exact `-af` chain. A failed measurement renders with fades only and shows "no loudness polish".
+- The clip audio is sent **stereo**, not mono: R128 sums channel power, so a mono downmix read 3.1-3.8 dB quieter and
+  up to 0.44 dB low on true peak on real tracks, which would over-boost.
+- `/api/dj/measure-gain`: multipart 16-bit PCM WAV only (ffmpeg demuxer pinned to wav), 30 MB, <= 120 s, temp file
+  removed in `finally`.
+
+Known issues:
+- Upload clips longer than 120 s (`max_len` allows 180) exceed the measure cap and render with fades only.
+- WebCodecs' fade-out ends at the clip's last sample. Server and WASM trim 50 ms first (the `-shortest` margin).
+- The browser blur doesn't match: WebCodecs stretches the frame into a 270x480 canvas, WASM crop-fills 360x640.
+  The non-blurred styles also differ (black letterbox vs crop).
+- DJ mode inherits the studio's aspect/background prefs (default 9:16 + black), not the planned 16:9 + blurred.
+- Pre-existing: a server-side upload or Drive result rendered in the browser without the local file (e.g. after a
+  reload) passes no start/end, so it renders the whole source.

@@ -36,65 +36,49 @@ export async function extractVideoClientMetadata(file: File): Promise<VideoClien
   });
 }
 
-/**
- * Converts an AudioBuffer to a standard mono 16kHz WAV Blob (OpenAI Whisper compatible format).
- */
+/** Downmixes an AudioBuffer to mono and encodes it as 16-bit WAV at the buffer's own sample rate. */
 export function audioBufferToWav(buffer: AudioBuffer): Blob {
-  const numChannels = 1; // mono is optimal for AI speech recognition
-  const sampleRate = buffer.sampleRate;
-  const bitDepth = 16;
-  const bytesPerSample = bitDepth / 8;
-  const blockAlign = numChannels * bytesPerSample;
-
-  // Downmix to mono if multi-channel
-  const channelData = new Float32Array(buffer.length);
-  const numSrcChannels = buffer.numberOfChannels;
-  for (let c = 0; c < numSrcChannels; c++) {
+  const mono = new Float32Array(buffer.length);
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
     const src = buffer.getChannelData(c);
-    for (let i = 0; i < buffer.length; i++) {
-      channelData[i] += src[i] / numSrcChannels;
-    }
+    for (let i = 0; i < buffer.length; i++) mono[i] += src[i] / buffer.numberOfChannels;
   }
+  return pcmToWav([mono], buffer.sampleRate);
+}
 
-  const dataSize = channelData.length * bytesPerSample;
-  const headerSize = 44;
-  const totalSize = headerSize + dataSize;
-  const arrayBuffer = new ArrayBuffer(totalSize);
-  const view = new DataView(arrayBuffer);
+/** Encodes planar Float32 channels (equal length) as an interleaved 16-bit PCM WAV Blob. */
+export function pcmToWav(channels: Float32Array[], sampleRate: number): Blob {
+  const numChannels = channels.length;
+  const frames = channels[0]?.length ?? 0;
+  const blockAlign = numChannels * 2;
+  const dataSize = frames * blockAlign;
+  const view = new DataView(new ArrayBuffer(44 + dataSize));
+  const writeString = (offset: number, str: string) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+  };
 
-  function writeString(offset: number, str: string) {
-    for (let i = 0; i < str.length; i++) {
-      view.setUint8(offset + i, str.charCodeAt(i));
-    }
-  }
-
-  // RIFF Chunk
   writeString(0, 'RIFF');
-  view.setUint32(4, totalSize - 8, true);
+  view.setUint32(4, 36 + dataSize, true);
   writeString(8, 'WAVE');
-
-  // fmt sub-chunk
   writeString(12, 'fmt ');
-  view.setUint32(16, 16, true); // PCM SubChunk1Size
-  view.setUint16(20, 1, true); // PCM format
+  view.setUint32(16, 16, true);           // PCM SubChunk1Size
+  view.setUint16(20, 1, true);            // PCM format
   view.setUint16(22, numChannels, true);
   view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * blockAlign, true); // ByteRate
+  view.setUint32(28, sampleRate * blockAlign, true);   // ByteRate
   view.setUint16(32, blockAlign, true);
-  view.setUint16(34, bitDepth, true);
-
-  // data sub-chunk
+  view.setUint16(34, 16, true);           // bits per sample
   writeString(36, 'data');
   view.setUint32(40, dataSize, true);
 
-  // Write 16-bit PCM samples
   let offset = 44;
-  for (let i = 0; i < channelData.length; i++, offset += 2) {
-    const s = Math.max(-1, Math.min(1, channelData[i]));
-    view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+  for (let i = 0; i < frames; i++) {
+    for (let c = 0; c < numChannels; c++, offset += 2) {
+      const s = Math.max(-1, Math.min(1, channels[c][i]));
+      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    }
   }
-
-  return new Blob([arrayBuffer], { type: 'audio/wav' });
+  return new Blob([view.buffer], { type: 'audio/wav' });
 }
 
 /**
@@ -103,7 +87,8 @@ export function audioBufferToWav(buffer: AudioBuffer): Blob {
  */
 export async function extractAudioFromVideoClient(
   videoFile: File,
-  onProgress?: (stage: string) => void
+  onProgress?: (stage: string) => void,
+  sampleRate = 16000,   // Whisper rate; DJ mode passes 22050 (the detector's analysis rate, same as dj_eval.py)
 ): Promise<{ audioFile: File; metadata: VideoClientMetadata }> {
   onProgress?.('Inspecting video stream and metadata...');
   const metadata = await extractVideoClientMetadata(videoFile);
@@ -113,7 +98,7 @@ export async function extractAudioFromVideoClient(
     const arrayBuf = await videoFile.arrayBuffer();
 
     const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-    const audioCtx = new AudioContextClass({ sampleRate: 16000 }); // Downsample to 16kHz for Whisper speed
+    const audioCtx = new AudioContextClass({ sampleRate });
 
     let audioBuffer: AudioBuffer;
     try {
@@ -122,7 +107,7 @@ export async function extractAudioFromVideoClient(
       await audioCtx.close();
     }
 
-    onProgress?.('Encoding compressed 16kHz mono audio for AI...');
+    onProgress?.(`Encoding ${(sampleRate / 1000).toFixed(sampleRate % 1000 ? 2 : 0)} kHz mono audio for analysis...`);
     const wavBlob = audioBufferToWav(audioBuffer);
     const cleanBaseName = videoFile.name.replace(/\.[^/.]+$/, '');
     const audioFile = new File([wavBlob], `${cleanBaseName}_audio.wav`, { type: 'audio/wav' });

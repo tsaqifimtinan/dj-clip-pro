@@ -1,5 +1,6 @@
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile, toBlobURL } from '@ffmpeg/util';
+import { polishFilter, resolveGain, type AudioPolish } from '../utils/djAudioPolish';
 
 let ffmpegInstance: FFmpeg | null = null;
 let isLoaded = false;
@@ -19,6 +20,7 @@ export interface ClientRenderOptions {
   faceBox?: { found?: boolean; cx: number; cy: number; w?: number; h?: number };
   cropXPercent?: number;
   fileName?: string;
+  audioPolish?: AudioPolish;   // DJ gain + fades (-af), same chain as the server render
   onProgress?: (percent: number, stage: string) => void;
 }
 
@@ -89,6 +91,7 @@ export async function renderClipClientSide(options: ClientRenderOptions): Promis
     facecamPosition = 'auto',
     faceBox,
     cropXPercent,
+    audioPolish,
     onProgress
   } = options;
 
@@ -269,11 +272,31 @@ export async function renderClipClientSide(options: ClientRenderOptions): Promis
     ffmpegArgs.push('-t', (endTime - startTime).toFixed(2));
   }
 
+  // DJ polish: decode the clip's audio once (same -ss/-t as the render) to get its exact length for the fade-out
+  // and, when the clip has no analysis gain, to measure it on the server. Stereo, because R128 sums channel power.
+  let audioFilter: string | null = null;
+  if (audioPolish) {
+    try {
+      if (onProgress) onProgress(30, 'Measuring clip loudness...');
+      const code = await ffmpeg.exec([...ffmpegArgs, '-vn', '-ac', '2', '-ar', '48000', '-c:a', 'pcm_s16le', 'polish.wav']);
+      if (code === 0) {
+        const wav = (await ffmpeg.readFile('polish.wav')) as Uint8Array;
+        await ffmpeg.deleteFile('polish.wav');
+        const durSec = (wav.byteLength - 44) / (48000 * 4);   // ponytail: ffmpeg's LIST chunk skews this by <1 ms
+        const gainDb = await resolveGain(audioPolish, () => new Blob([wav as BlobPart], { type: 'audio/wav' }));
+        audioFilter = polishFilter(durSec, gainDb, audioPolish.fadeSec);
+      }
+    } catch (err) {
+      console.warn('[WASM] Audio polish skipped:', err);
+    }
+  }
+
   // Engage hardware threads automatically instead of locking to single thread
   ffmpegArgs.push(
     '-filter_complex', filterStr,
     '-map', '[v]',
     '-map', '0:a?',
+    ...(audioFilter ? ['-af', audioFilter] : []),
     '-c:v', 'libx264',
     '-preset', 'ultrafast',
     '-threads', '0',

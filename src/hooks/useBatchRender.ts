@@ -4,6 +4,7 @@ import { hasStoredCookies, getStoredCookies } from '../utils/cookieUtils';
 import { buildCaptionChunksForClip } from '../services/captionUtils';
 import { renderClipWebCodecs, isWebCodecsGpuSupported } from '../services/webcodecsRenderer';
 import { renderClipClientSide, triggerBrowserDownload } from '../services/clientRenderer';
+import type { AudioPolish } from '../utils/djAudioPolish';
 import { resolveUploadRenderer, type BrowserRenderer } from '../utils/renderRouting';
 import type { RenderSettings, BatchRenderProgress, SourcePrepProgress, AnalyzeResponse } from '../types';
 
@@ -524,6 +525,14 @@ export function useBatchRender({
             ? resolveUploadRenderer(settings.hardwareAccel, isWebCodecsGpuSupported()) === 'webcodecs'
             : (settings.hardwareAccel === 'client_gpu' || (!settings.hardwareAccel && isWebCodecsGpuSupported())) && isWebCodecsGpuSupported();
           let rendererUsed: BrowserRenderer = useWebCodecsGpu ? 'webcodecs' : 'wasm';
+          // DJ: gain = clip.gain_db (analysis, YouTube/Drive) ?? measured from this clip's audio; fades only on failure.
+          let noLoudness = false;
+          const audioPolish: AudioPolish | undefined = (settings.audioFadeSec || settings.loudnorm) ? {
+            fadeSec: settings.audioFadeSec ?? 0,
+            loudness: Boolean(settings.loudnorm),
+            gainDb: clip.gain_db,
+            onNoLoudness: () => { noLoudness = true; },
+          } : undefined;
 
           if (useWebCodecsGpu) {
             try {
@@ -570,6 +579,7 @@ export function useBatchRender({
                 watermarkX: settings.watermarkX,
                 watermarkY: settings.watermarkY,
                 fileName: `${filename}.mp4`,
+                audioPolish,
                 onProgress: (pct, stage, meta) => {
                   const subPct = Math.max(1, Math.min(100, Math.round(pct)));
                   // Step 3 maps 25% -> 95% of overall clip progress
@@ -611,6 +621,7 @@ export function useBatchRender({
                 cropXPercent: settings.cropXPercent,
                 titleText: (clip as any).formatted_title || settings.titleText || (clip.title_suggestion || clip.title),
                 fileName: `${filename}.mp4`,
+                audioPolish,
                 onProgress: (pct, stage) => {
                   const subPct = Math.max(1, Math.min(100, Math.round(pct)));
                   const clipOverallPct = Math.min(95, Math.round(25 + (subPct / 100) * 70));
@@ -648,6 +659,7 @@ export function useBatchRender({
               cropXPercent: settings.cropXPercent,
               titleText: (clip as any).formatted_title || settings.titleText || (clip.title_suggestion || clip.title),
               fileName: `${filename}.mp4`,
+              audioPolish,
               onProgress: (pct, stage) => {
                 const subPct = Math.max(1, Math.min(100, Math.round(pct)));
                 const clipOverallPct = Math.min(95, Math.round(25 + (subPct / 100) * 70));
@@ -710,7 +722,8 @@ export function useBatchRender({
                 step_progress: 100,
                 step_detail: 'Klip berhasil dirender & disimpan!',
                 download_url: downloadBlobUrl,
-                renderer: rendererUsed
+                renderer: rendererUsed,
+                no_loudness: noLoudness || undefined,
               } : c)
             };
           });

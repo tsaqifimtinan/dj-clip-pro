@@ -14,6 +14,7 @@ class ViralClip(BaseModel):
     hashtag_suggestion: str = Field(default="", description="Relevant hashtags suggestion (e.g. #hashtag1 #hashtag2)")
     bpm: Optional[float] = Field(default=None, description="DJ mode only: set tempo")
     kind: Optional[Literal["drop", "build", "peak"]] = Field(default=None, description="DJ mode only: moment type")
+    gain_db: Optional[float] = Field(default=None, description="DJ mode only: loudness gain measured on the native-rate audio (YouTube/Drive); None = measure at render time")
 
 class ViralClipGemini(BaseModel):
     title: str = Field(description="Catchy clip title, max 8 words, in the EXACT SAME LANGUAGE as the video transcript (STRICT ZERO-TRANSLATION RULE: English is English, Indonesian is Indonesian, Spanish is Spanish). NEVER use first-person pronouns ('I', 'me', 'my', 'myself', 'aku', 'saya'). Attribute to the person speaking by name, host/guest title, or use third-person objective framing so it does not look like the user's opinion.")

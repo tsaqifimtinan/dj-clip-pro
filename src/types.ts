@@ -40,6 +40,7 @@ export interface ViralClip {
   hashtag_suggestion?: string;
   bpm?: number | null;
   kind?: 'drop' | 'build' | 'peak' | null;
+  gain_db?: number | null;   // DJ: analysis-time loudness gain (YouTube/Drive); null = measure at render time
 }
 
 export type AnalysisMode = 'transcript' | 'dj';
@@ -222,6 +223,7 @@ export interface RenderClipStatus {
   eta_sec?: number;
   download_url?: string;
   renderer?: 'webcodecs' | 'wasm';   // browser engine that produced the file (client renders only)
+  no_loudness?: boolean;   // DJ client render: gain measurement failed, fades only
   error_message?: string;
   error?: string;
 }

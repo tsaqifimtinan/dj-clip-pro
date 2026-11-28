@@ -137,6 +137,42 @@ async def upload_video(
         raise HTTPException(status_code=500, detail=f"Failed to process video upload: {str(e)}")
 
 
+MAX_MEASURE_UPLOAD_BYTES = 30 * 1024 * 1024   # 120 s of 48 kHz stereo 16-bit is ~23 MB
+MAX_MEASURE_SECONDS = 120.0
+
+
+@router.post("/api/dj/measure-gain")
+async def measure_gain(file: UploadFile = File(...)):
+    """Loudness gain for one rendered clip's audio (16-bit PCM WAV), measured exactly like the server render.
+
+    Browser renders of uploads call this with the trimmed clip audio. Multipart only, no paths; the temp file is
+    always deleted. Silent input returns gain_db null.
+    """
+    import tempfile
+    import wave
+    from backend.video_engine import measure_clip_gain
+
+    TEMP_DIR.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix="measure_", suffix=".wav", dir=TEMP_DIR)
+    os.close(fd)
+    tmp = Path(name)
+    try:
+        await _save_uploaded_file_chunked(file, tmp, MAX_MEASURE_UPLOAD_BYTES)   # 413 when oversize
+        try:
+            with wave.open(str(tmp), "rb") as w:
+                seconds = w.getnframes() / float(w.getframerate())
+        except (wave.Error, EOFError, ZeroDivisionError) as e:
+            raise HTTPException(status_code=422, detail=f"Not a PCM WAV file: {e}")
+        if seconds > MAX_MEASURE_SECONDS:
+            raise HTTPException(status_code=422, detail=f"Clip audio is {seconds:.0f} s; the limit is {MAX_MEASURE_SECONDS:.0f} s.")
+        result = await asyncio.to_thread(measure_clip_gain, tmp, None, None, True)
+        if result is None:
+            raise HTTPException(status_code=422, detail="Could not measure loudness of this audio.")
+        return result
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def _find_video_file_on_disk(file_name: str) -> Optional[Path]:
     import urllib.parse
     clean_name = urllib.parse.unquote(os.path.basename(file_name.split("?")[0])).strip()

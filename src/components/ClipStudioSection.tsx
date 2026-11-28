@@ -5978,6 +5978,11 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                             {clip.renderer === 'webcodecs' ? 'WebCodecs' : 'WASM'}
                           </span>
                         )}
+                        {clip.status === 'completed' && clip.no_loudness && (
+                          <span className="quick-dl-btn" title="Loudness measurement failed; this clip has fades but no loudness gain" style={{ marginRight: '0.35rem', background: 'rgba(255,180,0,0.12)', color: '#ffb400' }}>
+                            no loudness polish
+                          </span>
+                        )}
                         {clip.status === 'completed' && (
                           clip.download_url ? (
                             <a

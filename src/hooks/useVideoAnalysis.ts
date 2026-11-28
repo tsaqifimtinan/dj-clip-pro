@@ -251,7 +251,7 @@ export function useVideoAnalysis({
         try {
           const { audioFile, metadata } = await extractAudioFromVideoClient(uploadedVideoFile, (stage) => {
             setAiDetail(stage);
-          });
+          }, isDj ? 22050 : 16000);
 
           setAiStage('Uploading AI Audio');
           setAiDetail(`Uploading compressed audio track (${(audioFile.size / (1024 * 1024)).toFixed(1)} MB)...`);

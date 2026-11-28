@@ -3,6 +3,8 @@ import { CAPTION_STYLE_CONFIG, applyLetterCase, getFontWeightForFamily, getFontF
 import type { CaptionChunk } from './captionUtils';
 import type { CaptionStyle, SubtitlePositionMode } from '../types';
 import { detectFaceClientSide } from '../utils/clientFaceDetector';
+import { pcmToWav } from '../utils/audioExtractor';
+import { applyPolish, resolveGain, type AudioPolish } from '../utils/djAudioPolish';
 
 export interface WebCodecsRenderOptions {
   videoSourceUrl: string;
@@ -42,6 +44,8 @@ export interface WebCodecsRenderOptions {
   watermarkOpacity?: number;
   watermarkX?: number;
   watermarkY?: number;
+  // DJ audio polish (gain + fades), applied to the clip PCM before encoding
+  audioPolish?: AudioPolish;
   // General
   fileName?: string;
   onProgress?: (percent: number, stage: string, meta?: { frameIndex?: number; totalFrames?: number; fps?: number; etaSec?: number }) => void;
@@ -536,6 +540,7 @@ async function extractAudioData(
 export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Promise<Blob> {
   const {
     videoSourceUrl,
+    audioPolish,
     startTime = 0,
     endTime,
     clipTimeOffset = 0,
@@ -727,6 +732,12 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
 
   if (hasAudioEncoder) {
     audioData = await extractAudioData(videoSourceUrl, startTime, totalDuration);
+    if (audioData && audioPolish) {
+      const pcm = audioData;
+      if (onProgress) onProgress(13, 'Measuring clip loudness...');
+      const gainDb = await resolveGain(audioPolish, () => pcmToWav(pcm.channelData, pcm.sampleRate));
+      applyPolish(pcm.channelData, pcm.sampleRate, gainDb, audioPolish.fadeSec);
+    }
     if (audioData && audioData.channelData.length > 0 && audioData.channelData[0].length > 0) {
       try {
         const aacConfig = {

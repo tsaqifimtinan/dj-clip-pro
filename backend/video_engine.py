@@ -3692,6 +3692,31 @@ def _measure_loudness(input_args: List[str], audio_chains: List[str], src_label:
     return None
 
 
+def measure_clip_gain(path: Union[str, Path], start: Optional[float] = None, dur: Optional[float] = None,
+                      force_wav: bool = False) -> Optional[Dict[str, Optional[float]]]:
+    """Same loudnorm first pass + _two_pass_gain as the render, over one file or its [start, start+dur] window.
+
+    Returns {gain_db, loudness_i, true_peak}; values are None when not finite (silence -> gain_db None).
+    None overall = ffmpeg could not decode it. force_wav pins the demuxer (untrusted uploads: no playlists/concat).
+    """
+    args = ["-ss", f"{start:.3f}", "-t", f"{dur:.3f}"] if start is not None and dur else []
+    args += [*(["-f", "wav"] if force_wav else []), "-i", str(path)]
+    measured = _measure_loudness(args, [], "[0:a:0]", timeout=60)
+    if measured is None:
+        return None
+
+    def finite(key: str) -> Optional[float]:
+        try:
+            v = float(measured[key])
+        except (KeyError, TypeError, ValueError):
+            return None
+        return round(v, 2) if math.isfinite(v) else None
+
+    gain = _two_pass_gain(measured)
+    return {"gain_db": None if gain is None else round(gain, 2),
+            "loudness_i": finite("input_i"), "true_peak": finite("input_tp")}
+
+
 def render_clip_to_mp4(
     video_path: str,
     output_mp4_path: str,
