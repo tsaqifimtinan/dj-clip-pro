@@ -1,6 +1,6 @@
 import React from 'react';
 import type { AnalysisMode, DjOptions } from '../types';
-import { normalizeDjOptions } from '../utils/djOptions';
+import { MAX_CLIP_LEN_SEC, normalizeDjOptions } from '../utils/djOptions';
 
 const card: React.CSSProperties = {
   display: 'flex', flexDirection: 'column', gap: '1rem', padding: '1.25rem', borderRadius: 0,
@@ -57,11 +57,11 @@ export const DjOptionsCard: React.FC<{
       <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap' }}>
         <label style={{ ...label, display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
           Min length (s)
-          <input type="number" min={5} max={180} key={`min_len-${rev}`} {...field('min_len')} disabled={disabled} className="form-input" style={{ width: '110px', padding: '0.5rem 0.75rem' }} />
+          <input type="number" min={5} max={MAX_CLIP_LEN_SEC} key={`min_len-${rev}`} {...field('min_len')} disabled={disabled} className="form-input" style={{ width: '110px', padding: '0.5rem 0.75rem' }} />
         </label>
         <label style={{ ...label, display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
           Max length (s)
-          <input type="number" min={5} max={180} key={`max_len-${rev}`} {...field('max_len')} disabled={disabled} className="form-input" style={{ width: '110px', padding: '0.5rem 0.75rem' }} />
+          <input type="number" min={5} max={MAX_CLIP_LEN_SEC} key={`max_len-${rev}`} {...field('max_len')} disabled={disabled} className="form-input" style={{ width: '110px', padding: '0.5rem 0.75rem' }} />
         </label>
         <label style={{ ...label, display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
           Max clips

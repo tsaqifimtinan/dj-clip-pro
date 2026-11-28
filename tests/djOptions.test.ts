@@ -11,7 +11,7 @@ test('valid options pass through unchanged', () => {
 
 test('clamps to backend bounds and rounds', () => {
   assert.deepEqual(normalizeDjOptions({ ...base, min_len: 1, max_len: 999, max_clips: 0 }),
-    { ...base, min_len: 5, max_len: 180, max_clips: 1 });
+    { ...base, min_len: 5, max_len: 120, max_clips: 1 });
   assert.equal(normalizeDjOptions({ ...base, max_clips: 7.6 }).max_clips, 8);
 });
 
@@ -22,4 +22,8 @@ test('non-finite values fall back to defaults', () => {
 test('max < min: the edited field wins', () => {
   assert.deepEqual(normalizeDjOptions({ ...base, min_len: 60 }, 'min_len'), { ...base, min_len: 60, max_len: 60 });
   assert.deepEqual(normalizeDjOptions({ ...base, max_len: 10 }, 'max_len'), { ...base, min_len: 10, max_len: 10 });
+});
+
+test('max_len 180 is clamped to MAX_CLIP_LEN_SEC (120)', () => {
+  assert.equal(normalizeDjOptions({ ...base, max_len: 180 }, 'max_len').max_len, 120);
 });

@@ -168,7 +168,6 @@ fields already exist on `RenderSettingsModel`. Phase 3's `afade` and `loudnorm` 
   removed in `finally`.
 
 Known issues:
-- Upload clips longer than 120 s (`max_len` allows 180) exceed the measure cap and render with fades only.
 - WebCodecs' fade-out ends at the clip's last sample. Server and WASM trim 50 ms first (the `-shortest` margin).
 - The browser blur doesn't match: WebCodecs stretches the frame into a 270x480 canvas, WASM crop-fills 360x640.
   The non-blurred styles also differ (black letterbox vs crop).

@@ -109,3 +109,24 @@ def test_analysis_gain_youtube_native_vs_upload(tmp_path, monkeypatch):
     finally:
         for p in (yt_audio, upload, dj._features_path(yt_id), dj._features_path(upload.stem)):
             p.unlink(missing_ok=True)
+
+
+def test_one_clip_length_limit_everywhere():
+    import re
+    from pydantic import ValidationError
+    from backend.schemas.analyze import MAX_CLIP_LEN_SEC, DjOptions
+    assert MAX_CLIP_LEN_SEC == 120
+    ts = (Path(__file__).resolve().parent.parent / "src/utils/djOptions.ts").read_text()
+    assert int(re.search(r"MAX_CLIP_LEN_SEC = (\d+)", ts).group(1)) == MAX_CLIP_LEN_SEC   # UI clamp
+    with pytest.raises(ValidationError):
+        DjOptions(max_len=180)                                                            # analysis
+    assert DjOptions(max_len=120).max_len == 120
+
+
+def test_max_length_stereo_48k_clip_accepted():
+    y = (np.random.default_rng(1).standard_normal((48000 * 120, 2)) * 0.1).astype(np.float32)
+    data = _wav(y)
+    assert 23.0e6 < len(data) < 23.1e6 < 30 * 2**20                   # ~23 MB, under the 30 MB cap
+    r = _post(data)
+    assert r.status_code == 200, r.text
+    assert _post(_wav(np.zeros((48000 * 121, 2), dtype=np.float32))).status_code == 422

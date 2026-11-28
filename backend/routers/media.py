@@ -137,8 +137,7 @@ async def upload_video(
         raise HTTPException(status_code=500, detail=f"Failed to process video upload: {str(e)}")
 
 
-MAX_MEASURE_UPLOAD_BYTES = 30 * 1024 * 1024   # 120 s of 48 kHz stereo 16-bit is ~23 MB
-MAX_MEASURE_SECONDS = 120.0
+MAX_MEASURE_UPLOAD_BYTES = 30 * 1024 * 1024   # MAX_CLIP_LEN_SEC of 48 kHz stereo 16-bit is ~23 MB
 
 
 @router.post("/api/dj/measure-gain")
@@ -150,6 +149,7 @@ async def measure_gain(file: UploadFile = File(...)):
     """
     import tempfile
     import wave
+    from backend.schemas.analyze import MAX_CLIP_LEN_SEC
     from backend.video_engine import measure_clip_gain
 
     TEMP_DIR.mkdir(parents=True, exist_ok=True)
@@ -163,8 +163,8 @@ async def measure_gain(file: UploadFile = File(...)):
                 seconds = w.getnframes() / float(w.getframerate())
         except (wave.Error, EOFError, ZeroDivisionError) as e:
             raise HTTPException(status_code=422, detail=f"Not a PCM WAV file: {e}")
-        if seconds > MAX_MEASURE_SECONDS:
-            raise HTTPException(status_code=422, detail=f"Clip audio is {seconds:.0f} s; the limit is {MAX_MEASURE_SECONDS:.0f} s.")
+        if seconds > MAX_CLIP_LEN_SEC + 0.5:   # slack: decoders may add a few ms of samples at a max-length clip
+            raise HTTPException(status_code=422, detail=f"Clip audio is {seconds:.0f} s; the limit is {MAX_CLIP_LEN_SEC} s.")
         result = await asyncio.to_thread(measure_clip_gain, tmp, None, None, True)
         if result is None:
             raise HTTPException(status_code=422, detail="Could not measure loudness of this audio.")

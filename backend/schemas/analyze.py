@@ -31,9 +31,12 @@ class VideoAnalysis(BaseModel):
     summary: str = Field(description="1-2 sentence video summary in the EXACT SAME LANGUAGE as the video transcript (STRICT ZERO-TRANSLATION RULE: English stays English, Indonesian stays Indonesian, Spanish stays Spanish), followed by 2-4 relevant hashtags")
     clips: List[ViralClipGemini] = Field(description="List of viral clip candidates, sorted by virality_score desc")
 
+MAX_CLIP_LEN_SEC = 120   # DJ clip length limit: DjOptions, the UI clamp (src/utils/djOptions.ts) and /api/dj/measure-gain
+
+
 class DjOptions(BaseModel):
-    min_len: float = Field(20.0, ge=5, le=180)
-    max_len: float = Field(45.0, ge=5, le=180)
+    min_len: float = Field(20.0, ge=5, le=MAX_CLIP_LEN_SEC)
+    max_len: float = Field(45.0, ge=5, le=MAX_CLIP_LEN_SEC)
     max_clips: int = Field(10, ge=1, le=50)
     min_gap: float = Field(30.0, ge=0, le=600)
     snap_to_bar: bool = True
