@@ -131,6 +131,14 @@ export function useBatchRender({
       : rawSettings;
     lastRenderSettingsRef.current = settings;
 
+    // A DJ upload's server copy is the 22 kHz mono analysis WAV (no video). After a reload the local File is gone.
+    const isDjResult = Boolean(result.clips?.some(c => c.kind));
+    const isUploadResult = result.source_type === 'upload' || Boolean(result.video_id?.startsWith('upload_'));
+    if (isDjResult && isUploadResult && !(sourceMode === 'upload' && uploadedVideoFile)) {
+      alert('Re-select the original file to render this clip');
+      return;
+    }
+
     if (!forceProceed && isCurrentVideoYouTube() && !hasStoredCookies()) {
       const skipped = sessionStorage.getItem('cheatclip_skip_cookie_warning') === 'true';
       if (!skipped) {
@@ -525,6 +533,12 @@ export function useBatchRender({
             ? resolveUploadRenderer(settings.hardwareAccel, isWebCodecsGpuSupported()) === 'webcodecs'
             : (settings.hardwareAccel === 'client_gpu' || (!settings.hardwareAccel && isWebCodecsGpuSupported())) && isWebCodecsGpuSupported();
           let rendererUsed: BrowserRenderer = useWebCodecsGpu ? 'webcodecs' : 'wasm';
+          // Every renderer gets explicit bounds. Only the YouTube raw-clip download is pre-cut (0..length);
+          // local files and /api/video/<id> (server upload, Drive) are the full source.
+          const isPreTrimmed = !(sourceMode === 'upload' && uploadedVideoFile)
+            && !(result.source_type === 'upload' || result.video_id?.startsWith('upload_') || result.video_id?.startsWith('gdrive_'));
+          const segStart = isPreTrimmed ? 0 : clip.start_time;
+          const segEnd = isPreTrimmed ? clip.end_time - clip.start_time : clip.end_time;
           // DJ: gain = clip.gain_db (analysis, YouTube/Drive) ?? measured from this clip's audio; fades only on failure.
           let noLoudness = false;
           const audioPolish: AudioPolish | undefined = (settings.audioFadeSec || settings.loudnorm) ? {
@@ -536,7 +550,6 @@ export function useBatchRender({
 
           if (useWebCodecsGpu) {
             try {
-              const isPreTrimmed = !(sourceMode === 'upload' && uploadedVideoFile);
               const clipChunks = buildCaptionChunksForClip(
                 result.transcript,
                 clip.start_time,
@@ -546,8 +559,8 @@ export function useBatchRender({
 
               blob = await renderClipWebCodecs({
                 videoSourceUrl: rawSourceUrl,
-                startTime: isPreTrimmed ? 0 : clip.start_time,
-                endTime: isPreTrimmed ? undefined : clip.end_time,
+                startTime: segStart,
+                endTime: segEnd,
                 clipTimeOffset: isPreTrimmed ? clip.start_time : 0,
                 aspectRatio: settings.aspectRatio as any,
                 backgroundStyle: settings.backgroundStyle as any,
@@ -611,8 +624,8 @@ export function useBatchRender({
               // Graceful fallback to WASM engine
               blob = await renderClipClientSide({
                 videoSourceUrl: rawSourceUrl,
-                startTime: (sourceMode === 'upload' && uploadedVideoFile) ? clip.start_time : undefined,
-                endTime: (sourceMode === 'upload' && uploadedVideoFile) ? clip.end_time : undefined,
+                startTime: segStart,
+                endTime: segEnd,
                 aspectRatio: settings.aspectRatio as any,
                 backgroundStyle: settings.backgroundStyle as any,
                 streamerPreset: settings.streamerPreset,
@@ -649,8 +662,8 @@ export function useBatchRender({
           } else {
             blob = await renderClipClientSide({
               videoSourceUrl: rawSourceUrl,
-              startTime: (sourceMode === 'upload' && uploadedVideoFile) ? clip.start_time : undefined,
-              endTime: (sourceMode === 'upload' && uploadedVideoFile) ? clip.end_time : undefined,
+              startTime: segStart,
+              endTime: segEnd,
               aspectRatio: settings.aspectRatio as any,
               backgroundStyle: settings.backgroundStyle as any,
               streamerPreset: settings.streamerPreset,

@@ -172,5 +172,3 @@ Known issues:
 - The browser blur doesn't match: WebCodecs stretches the frame into a 270x480 canvas, WASM crop-fills 360x640.
   The non-blurred styles also differ (black letterbox vs crop).
 - DJ mode inherits the studio's aspect/background prefs (default 9:16 + black), not the planned 16:9 + blurred.
-- Pre-existing: a server-side upload or Drive result rendered in the browser without the local file (e.g. after a
-  reload) passes no start/end, so it renders the whole source.
