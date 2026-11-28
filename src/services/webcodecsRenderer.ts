@@ -819,7 +819,7 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
     } else {
       videoEncoder.configure({
         ...encoderConfig,
-        codec: 'avc1.42001f', // Baseline profile
+        codec: 'avc1.42002a', // Baseline profile, level 4.2 (3.1 caps the coded area at 921,600 px, below 1080x1920)
       });
     }
   } catch (err) {
