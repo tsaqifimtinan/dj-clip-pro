@@ -303,7 +303,7 @@ export async function renderClipClientSide(options: ClientRenderOptions): Promis
     '-pix_fmt', 'yuv420p',
     '-crf', '25',
     '-c:a', 'aac',
-    '-b:a', '128k',
+    '-b:a', audioPolish ? '192k' : '128k',   // DJ: 128k AAC smears hi-hats first
     '-shortest',
     '-max_muxing_queue_size', '2048',
     '-movflags', '+faststart',

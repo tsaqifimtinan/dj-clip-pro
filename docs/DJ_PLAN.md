@@ -167,7 +167,22 @@ fields already exist on `RenderSettingsModel`. Phase 3's `afade` and `loudnorm` 
 - `/api/dj/measure-gain`: multipart 16-bit PCM WAV only (ffmpeg demuxer pinned to wav), 30 MB, <= 120 s, temp file
   removed in `finally`.
 
+Real-browser parity (2026-11-28). Synthetic set uploaded as a 1280x720 mp4: browser extract at 22.05 kHz
+(3.97 MB), `/api/upload-video`, DJ analysis, then one clip ("Drop @ 00:44", 37.5-58.1 s, `gain_db` null, so both
+browser renders called measure-gain) rendered 9:16 blurred. Measured with `ebur128=peak=true`:
+
+| Renderer | How it ran | Audio | LUFS | dBTP |
+|---|---|---|---|---|
+| Server | `/api/render-batch`, source served from `/api/video/` | AAC 192k, 44.1 kHz | -14.1 | -2.5 |
+| WebCodecs | headless Google Chrome | AAC 192k (Chrome encoder) | -14.0 | -2.2 |
+| WASM | Playwright Chromium, ffmpeg.wasm | AAC 192k (DJ; was 128k: -14.4 / -2.7) | -14.2 | -2.2 |
+
+Fade ramps: server and WASM agree within 0.6 dB at 5/75/150/225/400 ms from both ends. The WebCodecs ramp has the
+same shape, starting 48 ms later (see below).
+
 Known issues:
+- WebCodecs output starts with 48.0 ms of silence: AAC encoder priming (2112 samples at 44.1 kHz) with no edit list
+  from mp4-muxer, so its audio lags the video by ~48 ms. Pre-existing; affects every WebCodecs render.
 - WebCodecs' fade-out ends at the clip's last sample. Server and WASM trim 50 ms first (the `-shortest` margin).
 - The browser blur doesn't match: WebCodecs stretches the frame into a 270x480 canvas, WASM crop-fills 360x640.
   The non-blurred styles also differ (black letterbox vs crop).
