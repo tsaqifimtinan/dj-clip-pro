@@ -42,6 +42,18 @@ export interface ViralClip {
   kind?: 'drop' | 'build' | 'peak' | null;
 }
 
+export type AnalysisMode = 'transcript' | 'dj';
+
+// Subset of the backend DjOptions the UI exposes; min_gap / pre/post roll keep their server defaults.
+export interface DjOptions {
+  min_len: number;
+  max_len: number;
+  max_clips: number;
+  snap_to_bar: boolean;
+}
+
+export const DEFAULT_DJ_OPTIONS: DjOptions = { min_len: 20, max_len: 45, max_clips: 10, snap_to_bar: true };
+
 export interface AnalyzeResponse {
   video_id: string;
   title: string;
@@ -174,6 +186,9 @@ export interface RenderSettings {
   // Multi-Segment Merged Highlight Video
   renderMode?: 'separate' | 'merged';
   compilationTitle?: string;
+  // Audio polish (server render path; DJ mode sets 0.3 s / true)
+  audioFadeSec?: number;
+  loudnorm?: boolean;
 }
 
 export type RenderStepKey = 'fetch_source' | 'slice_clip' | 'prep_assets' | 'rendering_gpu' | 'finalizing';

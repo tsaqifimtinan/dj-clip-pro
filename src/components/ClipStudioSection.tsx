@@ -1815,18 +1815,30 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
     setSubtitleOffsetSeconds(0.0);
   };
 
+  // DJ results (clips carry `kind`): show captions and face tracking off, matching what the render forces
+  // (useBatchRender). Those two values are not persisted while a DJ result is open, so transcript sessions keep theirs.
+  const isDjResult = allClips.some(c => c.kind);
+  const [appliedDjMode, setAppliedDjMode] = useState(false);   // adjust-state-on-change during render, no effect
+  if (appliedDjMode !== isDjResult) {
+    const saved = getSavedStudioPreferences();
+    setAppliedDjMode(isDjResult);
+    setCaptionStyle(isDjResult ? 'none' : (saved.captionStyle ?? DEFAULT_STUDIO_PREFS.captionStyle));
+    setEnableFaceTracking(isDjResult ? false : (saved.enableFaceTracking ?? DEFAULT_STUDIO_PREFS.enableFaceTracking));
+  }
+
   // Automatically persist studio customization preferences to localStorage
   useEffect(() => {
+    const saved = isDjResult ? getSavedStudioPreferences() : null;
     const prefs: StudioPreferences = {
       aspectRatio,
       backgroundStyle,
-      enableFaceTracking,
+      enableFaceTracking: saved ? (saved.enableFaceTracking ?? DEFAULT_STUDIO_PREFS.enableFaceTracking) : enableFaceTracking,
       manualCropX,
       isManualCropX,
       streamerPreset,
       facecamPosition,
       titlePosition,
-      captionStyle,
+      captionStyle: saved ? (saved.captionStyle ?? DEFAULT_STUDIO_PREFS.captionStyle) : captionStyle,
       captionFont,
       titleFont,
       fontSize,
@@ -1858,6 +1870,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
       console.warn('Failed to persist studio preferences to localStorage:', e);
     }
   }, [
+    isDjResult,
     aspectRatio,
     backgroundStyle,
     enableFaceTracking,
@@ -5409,7 +5422,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
             )}
           </div>
           <span className="meta-sub">
-            {t.studio.outputMetaSub}
+            {isDjResult ? 'Output: 1080×1920 MP4 · No captions or face tracking' : t.studio.outputMetaSub}
           </span>
         </div>
 
@@ -5959,6 +5972,11 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                               {clip.step_name ? `${clip.step_name} (${overallPercent}%)` : `${overallPercent}%`}
                             </span>
                           </div>
+                        )}
+                        {clip.status === 'completed' && clip.renderer && (
+                          <span className="quick-dl-btn" title="Browser engine that rendered this clip" style={{ marginRight: '0.35rem', background: 'rgba(255,255,255,0.06)', color: 'var(--text-secondary)' }}>
+                            {clip.renderer === 'webcodecs' ? 'WebCodecs' : 'WASM'}
+                          </span>
                         )}
                         {clip.status === 'completed' && (
                           clip.download_url ? (

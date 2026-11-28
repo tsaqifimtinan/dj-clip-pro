@@ -107,11 +107,6 @@ export const BatchRenderProgressModal: React.FC<BatchRenderProgressModalProps> =
                 {clip.status === 'completed' && (
                   <div className={styles.completedActionRow}>
                     <span className={`${styles.statusBadge} ${styles.badgeSuccess}`}>{t.batchProgress.statusDone}</span>
-                    {clip.renderer && (
-                      <span className={styles.statusBadge} title="Browser engine that rendered this clip">
-                        {clip.renderer === 'webcodecs' ? 'WebCodecs' : 'WASM'}
-                      </span>
-                    )}
                     {clip.download_url && (
                       <a
                         href={clip.download_url}

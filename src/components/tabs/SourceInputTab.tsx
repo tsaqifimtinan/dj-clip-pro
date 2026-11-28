@@ -2,6 +2,8 @@ import React from 'react';
 import { AlertTriangle, Upload, ExternalLink, X, RefreshCw, Sparkles } from 'lucide-react';
 import { HackerApiKeyInput } from '../HackerApiKeyInput';
 import { useLanguage } from '../../locales';
+import { AnalysisModeSwitch, DjOptionsCard } from '../DjOptionsCard';
+import type { AnalysisMode, DjOptions } from '../../types';
 
 export interface SourceInputTabProps {
   isActive: boolean;
@@ -33,6 +35,10 @@ export interface SourceInputTabProps {
   isDragOverVideo: boolean;
   setIsDragOverVideo: (val: boolean) => void;
   videoFileInputRef: React.RefObject<HTMLInputElement | null>;
+  analysisMode: AnalysisMode;
+  setAnalysisMode: (m: AnalysisMode) => void;
+  djOptions: DjOptions;
+  setDjOptions: (o: DjOptions) => void;
   // AI Config
   apiProvider: 'gemini' | 'openrouter';
   setApiProvider: (provider: 'gemini' | 'openrouter') => void;
@@ -105,6 +111,10 @@ export const SourceInputTab: React.FC<SourceInputTabProps> = ({
   isDragOverVideo,
   setIsDragOverVideo,
   videoFileInputRef,
+  analysisMode,
+  setAnalysisMode,
+  djOptions,
+  setDjOptions,
   apiProvider,
   setApiProvider,
   apiKey,
@@ -156,6 +166,7 @@ export const SourceInputTab: React.FC<SourceInputTabProps> = ({
         <section className="glass-panel" style={{ display: isActive ? 'flex' : 'none', flexDirection: 'column', gap: '1.5rem' }}>
 
           <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <AnalysisModeSwitch mode={analysisMode} setMode={(m) => { setAnalysisMode(m); setError(null); }} disabled={loading} />
             {/* Source Selector Tabs: YouTube vs Google Drive vs Upload Video File */}
             <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.25rem', flexWrap: 'wrap' }}>
               {/* YouTube Tab */}
@@ -816,7 +827,7 @@ export const SourceInputTab: React.FC<SourceInputTabProps> = ({
                             <span> {Math.round(uploadedVideoInfo.duration)}s</span>
                           )}
                           <span>•</span>
-                          <span style={{ color: '#10b981', fontWeight: 600 }}>* Whisper AI Auto-Transcribe</span>
+                          <span style={{ color: '#10b981', fontWeight: 600 }}>{analysisMode === 'dj' ? '* Audio Drop Detection' : '* Whisper AI Auto-Transcribe'}</span>
                         </div>
                       </div>
                     </div>
@@ -879,6 +890,9 @@ export const SourceInputTab: React.FC<SourceInputTabProps> = ({
               </div>
             )}
 
+            {analysisMode === 'dj' ? (
+              <DjOptionsCard options={djOptions} setOptions={setDjOptions} disabled={loading} />
+            ) : (
             <div className="form-settings-grid">
               {/* Card 1: AI Engine Configuration */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', padding: '1.25rem', borderRadius: 0, background: 'rgba(255, 255, 255, 0.02)', border: '1px solid rgba(255, 255, 255, 0.04)' }}>
@@ -1316,7 +1330,9 @@ export const SourceInputTab: React.FC<SourceInputTabProps> = ({
                 </div>
               </div>
             </div>
+            )}
 
+            {analysisMode !== 'dj' && (<>
             {/* Subtitles Source Section */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', borderTop: '1px solid var(--border-color)', paddingTop: '1.25rem', marginTop: '0.5rem' }}>
               <label style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{t.form.subtitlesSource}</label>
@@ -1517,6 +1533,7 @@ export const SourceInputTab: React.FC<SourceInputTabProps> = ({
                 </span>
               )}
             </div>
+            </>)}
           </form>
         </section>
 

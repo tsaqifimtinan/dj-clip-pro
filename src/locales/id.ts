@@ -2,7 +2,7 @@ import type { Translations } from './en';
 
 export const id: Translations = {
   header: {
-    subtitle: "Advanced AI YouTube & Video Clipper / Downloader",
+    subtitle: "DJ Set Drop Clipper & AI Video Clipper",
     supportProject: "Dukung Proyek Ini",
     cookiesBtn: "Cookies",
     cookiesStatusActive: "1080p Aktif",
@@ -63,7 +63,7 @@ export const id: Translations = {
     aiModelLabel: "Pilihan Model AI",
     fetchingModels: "Mengambil daftar model...",
     resilienceTip: "Ketahanan Kuota Gratis:",
-    resilienceDesc: "Jika model mencapai batas kuota atau error, Cheat Clip Pro secara dinamis mencoba seluruh model Flash baru maupun lama (3.x, 2.5, 2.0, 1.5) dari API key Anda hingga klip berhasil ditemukan!",
+    resilienceDesc: "Jika model mencapai batas kuota atau error, DJ Clip Pro secara dinamis mencoba seluruh model Flash baru maupun lama (3.x, 2.5, 2.0, 1.5) dari API key Anda hingga klip berhasil ditemukan!",
 
     revealKey: "[ TAMPILKAN ]",
     maskKey: "[ SEMBUNYIKAN ]",
@@ -373,7 +373,7 @@ export const id: Translations = {
       muxingContainer: "Muxing container MP4 (Audio + Video)...",
       exportComplete: "Render selesai & tersimpan!",
     },
-    heading: "Cheat Clip Auto Clipper",
+    heading: "DJ Clip Pro",
     subtext: "Tata letak video real-time, tipografi subtitle dinamis, dan ekspor 1080x1920 batch berakselerasi GPU",
     previewClip: "[+] Pratinjau Klip:",
     resetToDefaults: "Reset ke Default",
@@ -756,7 +756,7 @@ export const id: Translations = {
     clipTitleLabel: "Judul Klip / Nama File:",
   },
   updateModal: {
-    title: "Pembaruan Cheat Clip PRO",
+    title: "Pembaruan DJ Clip Pro",
     subtitle: "Periksa fitur baru, perbaikan bug, dan perbarui dengan restart otomatis",
     currentVersion: "Versi Saat Ini",
     branch: "Cabang (Branch)",
@@ -766,14 +766,14 @@ export const id: Translations = {
     checkUpdateBtn: "Periksa Pembaruan",
     checkingAgain: "Memeriksa ulang...",
     upToDateTitle: "Aplikasi sudah versi terbaru!",
-    upToDateDesc: "Cheat Clip PRO sudah mutakhir dengan repositori GitHub.",
+    upToDateDesc: "DJ Clip Pro sudah mutakhir dengan repositori GitHub.",
     updateAvailableTitle: "Pembaruan baru tersedia!",
     updateAvailableDesc: (count: number) => `${count} pembaruan baru tersedia dari GitHub.`,
     newCommits: "Yang Baru di Pembaruan Ini:",
     updateRestartBtn: "Perbarui & Mulai Ulang Aplikasi",
-    updatingApp: "Memperbarui Cheat Clip PRO...",
+    updatingApp: "Memperbarui DJ Clip Pro...",
     restartBtn: "Mulai Ulang Aplikasi",
-    restartingTitle: "Memulai Ulang Cheat Clip PRO...",
+    restartingTitle: "Memulai Ulang DJ Clip Pro...",
     restartingDesc: "Mohon tunggu sementara server dimulai ulang. Halaman ini akan otomatis terhubung kembali saat aplikasi online.",
     reconnecting: "Menghubungkan kembali ke server...",
     reconnected: "Terhubung! Memuat ulang aplikasi...",

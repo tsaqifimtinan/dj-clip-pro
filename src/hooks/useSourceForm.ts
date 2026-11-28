@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react';
+import { DEFAULT_DJ_OPTIONS, type AnalysisMode, type DjOptions } from '../types';
 
 export function useSourceForm() {
   const [url, setUrl] = useState('');
@@ -70,6 +71,24 @@ export function useSourceForm() {
     if (saved === 'id' || saved === 'en') return saved;
     return 'en';
   });
+  const [analysisMode, setAnalysisModeState] = useState<AnalysisMode>(
+    () => (localStorage.getItem('cheat_clip_analysis_mode') === 'transcript' ? 'transcript' : 'dj'),
+  );
+  const setAnalysisMode = (m: AnalysisMode) => {
+    localStorage.setItem('cheat_clip_analysis_mode', m);
+    setAnalysisModeState(m);
+  };
+  const [djOptions, setDjOptionsState] = useState<DjOptions>(() => {
+    try {
+      return { ...DEFAULT_DJ_OPTIONS, ...JSON.parse(localStorage.getItem('cheat_clip_dj_options') || '{}') };
+    } catch {
+      return DEFAULT_DJ_OPTIONS;
+    }
+  });
+  const setDjOptions = (o: DjOptions) => {
+    localStorage.setItem('cheat_clip_dj_options', JSON.stringify(o));
+    setDjOptionsState(o);
+  };
   const [showLanguageConfirmModal, setShowLanguageConfirmModal] = useState<boolean>(false);
   const [skipLanguageConfirm, setSkipLanguageConfirm] = useState<boolean>(false);
 
@@ -127,6 +146,10 @@ export function useSourceForm() {
     setManualSubtitlesFileName,
     transcriptLanguage,
     setTranscriptLanguage,
+    analysisMode,
+    setAnalysisMode,
+    djOptions,
+    setDjOptions,
     showLanguageConfirmModal,
     setShowLanguageConfirmModal,
     skipLanguageConfirm,

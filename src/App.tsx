@@ -194,6 +194,8 @@ export default function App() {
     customRangeStart: form.customRangeStart,
     customRangeEnd: form.customRangeEnd,
     skipLanguageConfirm: form.skipLanguageConfirm,
+    analysisMode: form.analysisMode,
+    djOptions: form.djOptions,
     setShowLanguageConfirmModal: form.setShowLanguageConfirmModal,
     setWorkflowTab,
     setResult,

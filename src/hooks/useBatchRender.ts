@@ -121,8 +121,13 @@ export function useBatchRender({
 
   
 
-  const handleStartBatchRender = async (settings: RenderSettings, forceProceed = false) => {
+  const handleStartBatchRender = async (rawSettings: RenderSettings, forceProceed = false) => {
     if (!result) return;
+    // DJ results (clips carry `kind`) have no speech to caption and no face to track; give them fades + loudness instead.
+    // Applied here so the server path and both browser renderers see the same settings.
+    const settings: RenderSettings = result.clips?.some(c => c.kind)
+      ? { ...rawSettings, subtitlesEnabled: false, captionStyle: 'none', enableFaceTracking: false, audioFadeSec: 0.3, loudnorm: true }
+      : rawSettings;
     lastRenderSettingsRef.current = settings;
 
     if (!forceProceed && isCurrentVideoYouTube() && !hasStoredCookies()) {
@@ -823,6 +828,8 @@ export function useBatchRender({
             // Multi-Segment Merged Highlight Video
             render_mode: settings.renderMode || 'separate',
             compilation_title: settings.compilationTitle || null,
+            audio_fade_sec: settings.audioFadeSec ?? 0,
+            loudnorm: settings.loudnorm ?? false,
           },
           transcript: result.transcript,
         }),

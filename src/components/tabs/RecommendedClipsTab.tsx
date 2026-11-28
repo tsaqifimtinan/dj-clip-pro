@@ -1555,9 +1555,20 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                                   </div>
                                 </div>
                                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.35rem' }}>
-                                  <div className={`score-badge ${clip.virality_score >= 85 ? 'score-high' : clip.virality_score >= 70 ? 'score-medium' : 'score-low'}`}>
-                                    <span>{t.results.viralityBadge(clip.virality_score)}</span>
-                                  </div>
+                                  {clip.kind ? (
+                                    // DJ mode: detector score, set tempo and moment type instead of "virality"
+                                    <div className="dj-clip-badges" style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                                      <div className={`score-badge ${clip.virality_score >= 85 ? 'score-high' : clip.virality_score >= 70 ? 'score-medium' : 'score-low'}`}>
+                                        <span>Score {clip.virality_score}</span>
+                                      </div>
+                                      {clip.bpm != null && <div className="score-badge score-low"><span>{Math.round(clip.bpm)} BPM</span></div>}
+                                      <div className="score-badge score-medium"><span>{clip.kind.toUpperCase()}</span></div>
+                                    </div>
+                                  ) : (
+                                    <div className={`score-badge ${clip.virality_score >= 85 ? 'score-high' : clip.virality_score >= 70 ? 'score-medium' : 'score-low'}`}>
+                                      <span>{t.results.viralityBadge(clip.virality_score)}</span>
+                                    </div>
+                                  )}
                                   {!!markedClips[`${clip.start_time}_${clip.end_time}`] && (
                                     <div style={{
                                       display: 'flex',
