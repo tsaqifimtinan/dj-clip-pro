@@ -4,6 +4,7 @@ import { hasStoredCookies, getStoredCookies } from '../utils/cookieUtils';
 import { buildCaptionChunksForClip } from '../services/captionUtils';
 import { renderClipWebCodecs, isWebCodecsGpuSupported } from '../services/webcodecsRenderer';
 import { renderClipClientSide, triggerBrowserDownload } from '../services/clientRenderer';
+import { resolveUploadRenderer, type BrowserRenderer } from '../utils/renderRouting';
 import type { RenderSettings, BatchRenderProgress, SourcePrepProgress, AnalyzeResponse } from '../types';
 
 export interface UseBatchRenderProps {
@@ -514,7 +515,10 @@ export function useBatchRender({
 
           // Step 3: Render in client browser via GPU Hardware Encoder (WebCodecs) or WASM
           let blob: Blob;
-          const useWebCodecsGpu = (settings.hardwareAccel === 'client_gpu' || (!settings.hardwareAccel && isWebCodecsGpuSupported())) && isWebCodecsGpuSupported();
+          const useWebCodecsGpu = (sourceMode === 'upload' && uploadedVideoFile)
+            ? resolveUploadRenderer(settings.hardwareAccel, isWebCodecsGpuSupported()) === 'webcodecs'
+            : (settings.hardwareAccel === 'client_gpu' || (!settings.hardwareAccel && isWebCodecsGpuSupported())) && isWebCodecsGpuSupported();
+          let rendererUsed: BrowserRenderer = useWebCodecsGpu ? 'webcodecs' : 'wasm';
 
           if (useWebCodecsGpu) {
             try {
@@ -588,6 +592,7 @@ export function useBatchRender({
               });
             } catch (gpuErr) {
               console.warn('[Client GPU] WebCodecs hardware render failed, fallback to WASM engine:', gpuErr);
+              rendererUsed = 'wasm';
               // Graceful fallback to WASM engine
               blob = await renderClipClientSide({
                 videoSourceUrl: rawSourceUrl,
@@ -699,7 +704,8 @@ export function useBatchRender({
                 step_name: 'Selesai',
                 step_progress: 100,
                 step_detail: 'Klip berhasil dirender & disimpan!',
-                download_url: downloadBlobUrl
+                download_url: downloadBlobUrl,
+                renderer: rendererUsed
               } : c)
             };
           });

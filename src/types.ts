@@ -206,6 +206,7 @@ export interface RenderClipStatus {
   elapsed_sec?: number;
   eta_sec?: number;
   download_url?: string;
+  renderer?: 'webcodecs' | 'wasm';   // browser engine that produced the file (client renders only)
   error_message?: string;
   error?: string;
 }
