@@ -69,7 +69,7 @@ export interface AnalyzeResponse {
 }
 
 export type AspectRatioOption = '9:16' | '1:1' | '4:3' | '16:9' | '16:9_landscape';
-export type BackgroundStyle = 'black' | 'blurred';
+export type BackgroundStyle = 'black' | 'blurred' | 'crop';   // 'crop': 9:16 centre crop on every renderer (DJ, vertical sources)
 export type CaptionStyle = 
   | 'viral_pop' 
   | 'beast_punch' 

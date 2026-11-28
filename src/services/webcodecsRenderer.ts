@@ -938,6 +938,12 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
   if (bgCtx) {
     bgCtx.filter = 'blur(6px)';
   }
+  // Cover-fit (centre crop to the canvas aspect) before blurring, like WASM/server; never stretch the frame.
+  const bgScale = Math.max(bgCanvas.width / video.videoWidth, bgCanvas.height / video.videoHeight);
+  const bgSrcW = bgCanvas.width / bgScale;
+  const bgSrcH = bgCanvas.height / bgScale;
+  const bgSrcX = (video.videoWidth - bgSrcW) / 2;
+  const bgSrcY = (video.videoHeight - bgSrcH) / 2;
 
   // Frame stepping helper with safety timeout & hardware decode readiness
   const seekTo = (time: number): Promise<void> => {
@@ -985,7 +991,7 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
 
     // Composite Background (blurred or black) via ultra-fast GPU offscreen buffer
     if ((backgroundStyle === 'blur' || backgroundStyle === 'blurred') && bgCtx) {
-      bgCtx.drawImage(video, 0, 0, bgCanvas.width, bgCanvas.height);
+      bgCtx.drawImage(video, bgSrcX, bgSrcY, bgSrcW, bgSrcH, 0, 0, bgCanvas.width, bgCanvas.height);
       ctx.drawImage(bgCanvas, 0, 0, targetWidth, targetHeight);
     }
 

@@ -27,3 +27,12 @@ test('max < min: the edited field wins', () => {
 test('max_len 180 is clamped to MAX_CLIP_LEN_SEC (120)', () => {
   assert.equal(normalizeDjOptions({ ...base, max_len: 180 }, 'max_len').max_len, 120);
 });
+
+test('DJ layout: horizontal or unknown -> fitted over blur; vertical/square -> 9:16 centre crop', async () => {
+  const { djRenderLayout } = await import('../src/utils/djOptions.ts');
+  assert.deepEqual([djRenderLayout(1920, 1080).aspectRatio, djRenderLayout(1920, 1080).backgroundStyle], ['16:9', 'blurred']);
+  assert.equal(djRenderLayout().backgroundStyle, 'blurred');
+  assert.deepEqual([djRenderLayout(1080, 1920).aspectRatio, djRenderLayout(1080, 1920).backgroundStyle], ['9:16', 'crop']);
+  assert.equal(djRenderLayout(1080, 1080).backgroundStyle, 'crop');
+  assert.equal(djRenderLayout(1080, 1920).cropXPercent, 50);
+});

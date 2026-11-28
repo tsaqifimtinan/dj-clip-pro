@@ -184,6 +184,14 @@ Known issues:
 - WebCodecs output starts with 48.0 ms of silence: AAC encoder priming (2112 samples at 44.1 kHz) with no edit list
   from mp4-muxer, so its audio lags the video by ~48 ms. Pre-existing; affects every WebCodecs render.
 - WebCodecs' fade-out ends at the clip's last sample. Server and WASM trim 50 ms first (the `-shortest` margin).
-- The browser blur doesn't match: WebCodecs stretches the frame into a 270x480 canvas, WASM crop-fills 360x640.
-  The non-blurred styles also differ (black letterbox vs crop).
-- DJ mode inherits the studio's aspect/background prefs (default 9:16 + black), not the planned 16:9 + blurred.
+- Transcript mode only: 9:16 + black is a crop on server/WebCodecs but a black letterbox on WASM. DJ mode avoids
+  it by sending 'crop' (4c-1).
+- DJ layout orientation is known only for local uploads. YouTube/Drive are assumed horizontal, so a vertical Drive
+  set is fitted over blur instead of cropped.
+
+## Phase 4c-1: DJ render layout
+
+DJ renders choose the layout by source orientation instead of the studio prefs (`djRenderLayout`):
+horizontal/unknown -> `16:9` + `blurred` (whole frame fitted on the 1080x1920 canvas over a blurred cover of itself);
+vertical/square -> `9:16` + `crop`, centred (`cropXPercent` 50 plus a centre `faceBox`, so WebCodecs skips face
+detection). The WebCodecs blurred background is now cover-fit before blurring, like WASM and the server.

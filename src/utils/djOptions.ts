@@ -1,4 +1,19 @@
-import type { DjOptions } from '../types';
+import type { AspectRatioOption, BackgroundStyle, DjOptions } from '../types';
+
+/** DJ render layout by source orientation (unknown = horizontal, e.g. YouTube/Drive). Always 1080x1920 output.
+ *  Horizontal: the whole frame fitted over a blurred cover of itself ('16:9' is the app's fitted-box layout).
+ *  Vertical/square: 9:16 centre crop. The explicit centre faceBox stops WebCodecs from running face detection. */
+export function djRenderLayout(width?: number, height?: number): {
+  aspectRatio: AspectRatioOption; backgroundStyle: BackgroundStyle; cropXPercent: number; faceBox: { found: boolean; cx: number; cy: number };
+} {
+  const vertical = Boolean(width && height && height >= width);
+  return {
+    aspectRatio: vertical ? '9:16' : '16:9',
+    backgroundStyle: vertical ? 'crop' : 'blurred',
+    cropXPercent: 50,
+    faceBox: { found: true, cx: 0.5, cy: 0.5 },
+  };
+}
 
 /** Must equal MAX_CLIP_LEN_SEC in backend/schemas/analyze.py (tests/test_measure_gain.py checks). */
 export const MAX_CLIP_LEN_SEC = 120;

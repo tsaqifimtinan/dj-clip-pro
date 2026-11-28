@@ -5,6 +5,8 @@ import { buildCaptionChunksForClip } from '../services/captionUtils';
 import { renderClipWebCodecs, isWebCodecsGpuSupported } from '../services/webcodecsRenderer';
 import { renderClipClientSide, triggerBrowserDownload } from '../services/clientRenderer';
 import type { AudioPolish } from '../utils/djAudioPolish';
+import { djRenderLayout } from '../utils/djOptions';
+import { extractVideoClientMetadata } from '../utils/audioExtractor';
 import { resolveUploadRenderer, type BrowserRenderer } from '../utils/renderRouting';
 import type { RenderSettings, BatchRenderProgress, SourcePrepProgress, AnalyzeResponse } from '../types';
 
@@ -126,9 +128,15 @@ export function useBatchRender({
     if (!result) return;
     // DJ results (clips carry `kind`) have no speech to caption and no face to track; give them fades + loudness instead.
     // Applied here so the server path and both browser renderers see the same settings.
-    const settings: RenderSettings = result.clips?.some(c => c.kind)
-      ? { ...rawSettings, subtitlesEnabled: false, captionStyle: 'none', enableFaceTracking: false, audioFadeSec: 0.3, loudnorm: true }
-      : rawSettings;
+    // Layout is chosen by source orientation, not inherited from the studio prefs (default 9:16 + black).
+    let settings: RenderSettings = rawSettings;
+    if (result.clips?.some(c => c.kind)) {
+      const dims = sourceMode === 'upload' && uploadedVideoFile
+        ? await extractVideoClientMetadata(uploadedVideoFile).then(m => { URL.revokeObjectURL(m.objectUrl); return m; }).catch(() => null)
+        : null;
+      settings = { ...rawSettings, ...djRenderLayout(dims?.width, dims?.height),
+        subtitlesEnabled: false, captionStyle: 'none', enableFaceTracking: false, audioFadeSec: 0.3, loudnorm: true };
+    }
     lastRenderSettingsRef.current = settings;
 
     // A DJ upload's server copy is the 22 kHz mono analysis WAV (no video). After a reload the local File is gone.
