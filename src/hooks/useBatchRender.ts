@@ -5,7 +5,8 @@ import { buildCaptionChunksForClip } from '../services/captionUtils';
 import { renderClipWebCodecs, isWebCodecsGpuSupported } from '../services/webcodecsRenderer';
 import { renderClipClientSide, triggerBrowserDownload } from '../services/clientRenderer';
 import type { AudioPolish } from '../utils/djAudioPolish';
-import { djRenderLayout } from '../utils/djOptions';
+import { djRenderLayout, isAudioFile } from '../utils/djOptions';
+import { renderDjBackground } from '../utils/djBackground';
 import { extractVideoClientMetadata } from '../utils/audioExtractor';
 import { resolveUploadRenderer, type BrowserRenderer } from '../utils/renderRouting';
 import type { RenderSettings, BatchRenderProgress, SourcePrepProgress, AnalyzeResponse } from '../types';
@@ -15,6 +16,7 @@ export interface UseBatchRenderProps {
   url: string;
   sourceMode: 'youtube' | 'twitch' | 'gdrive' | 'upload';
   uploadedVideoFile: File | null;
+  coverImageFile?: File | null;   // DJ audio-only sets: optional background art
   loading: boolean;
   isCurrentVideoYouTube: () => boolean;
   setCookieWarningState: React.Dispatch<React.SetStateAction<{
@@ -29,6 +31,7 @@ export function useBatchRender({
   url,
   sourceMode,
   uploadedVideoFile,
+  coverImageFile,
   loading,
   isCurrentVideoYouTube,
   setCookieWarningState,
@@ -555,6 +558,11 @@ export function useBatchRender({
             gainDb: clip.gain_db,
             onNoLoudness: () => { noLoudness = true; },
           } : undefined;
+          // Audio-only set: a static background (cover or seeded gradient) with the clip title in the safe zone.
+          const staticBackground = sourceMode === 'upload' && uploadedVideoFile && isAudioFile(uploadedVideoFile)
+            ? await renderDjBackground(clip.title_suggestion || clip.title, result.title, coverImageFile)
+            : undefined;
+          const clipTitle = staticBackground ? undefined : ((clip as any).formatted_title || settings.titleText || (clip.title_suggestion || clip.title));
 
           if (useWebCodecsGpu) {
             try {
@@ -572,7 +580,7 @@ export function useBatchRender({
                 clipTimeOffset: isPreTrimmed ? clip.start_time : 0,
                 aspectRatio: settings.aspectRatio as any,
                 backgroundStyle: settings.backgroundStyle as any,
-                titleText: (clip as any).formatted_title || settings.titleText || (clip.title_suggestion || clip.title),
+                titleText: clipTitle,
                 titleYPercent: settings.titleYPercent,
                 titleFont: settings.titleFont,
                 titleDuration: settings.titleDuration,
@@ -601,6 +609,7 @@ export function useBatchRender({
                 watermarkY: settings.watermarkY,
                 fileName: `${filename}.mp4`,
                 audioPolish,
+                staticBackground,
                 onProgress: (pct, stage, meta) => {
                   const subPct = Math.max(1, Math.min(100, Math.round(pct)));
                   // Step 3 maps 25% -> 95% of overall clip progress
@@ -640,9 +649,14 @@ export function useBatchRender({
                 facecamPosition: settings.facecamPosition || 'auto',
                 faceBox: settings.faceBox,
                 cropXPercent: settings.cropXPercent,
-                titleText: (clip as any).formatted_title || settings.titleText || (clip.title_suggestion || clip.title),
+                titleText: clipTitle,
+                titleYPercent: settings.titleYPercent,
+                titleFont: settings.titleFont,
+                titleFontSizePx: settings.titleFontSizePx,
+                titleDuration: settings.titleDuration,
                 fileName: `${filename}.mp4`,
                 audioPolish,
+                staticBackground,
                 onProgress: (pct, stage) => {
                   const subPct = Math.max(1, Math.min(100, Math.round(pct)));
                   const clipOverallPct = Math.min(95, Math.round(25 + (subPct / 100) * 70));
@@ -678,9 +692,14 @@ export function useBatchRender({
               facecamPosition: settings.facecamPosition || 'auto',
               faceBox: settings.faceBox,
               cropXPercent: settings.cropXPercent,
-              titleText: (clip as any).formatted_title || settings.titleText || (clip.title_suggestion || clip.title),
+              titleText: clipTitle,
+              titleYPercent: settings.titleYPercent,
+              titleFont: settings.titleFont,
+              titleFontSizePx: settings.titleFontSizePx,
+              titleDuration: settings.titleDuration,
               fileName: `${filename}.mp4`,
               audioPolish,
+              staticBackground,
               onProgress: (pct, stage) => {
                 const subPct = Math.max(1, Math.min(100, Math.round(pct)));
                 const clipOverallPct = Math.min(95, Math.round(25 + (subPct / 100) * 70));

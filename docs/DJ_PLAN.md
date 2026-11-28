@@ -152,6 +152,10 @@ fields already exist on `RenderSettingsModel`. Phase 3's `afade` and `loudnorm` 
   setting that is off by default. See the TODO in `backend/services/render_service.py`.
 - ~~Browser render path has no fades or loudness gain.~~ Done in Phase 4b (below).
 
+- **YouTube/Drive results carry no source dimensions** (open, not scheduled). DJ layout orientation is known only for
+  local uploads, so a vertical Drive set is treated as horizontal (fitted over blur instead of centre-cropped). Cheap
+  fix later: have the server return optional `source_width`/`source_height` in `AnalyzeResponse`.
+
 ## Phase 4b: browser audio polish
 
 - DJ uploads are decoded in the browser to **22.05 kHz mono** (the analysis rate, ~159 MB/h, 2 h = ~318 MB, under the
@@ -186,8 +190,6 @@ Known issues:
 - WebCodecs' fade-out ends at the clip's last sample. Server and WASM trim 50 ms first (the `-shortest` margin).
 - Transcript mode only: 9:16 + black is a crop on server/WebCodecs but a black letterbox on WASM. DJ mode avoids
   it by sending 'crop' (4c-1).
-- DJ layout orientation is known only for local uploads. YouTube/Drive are assumed horizontal, so a vertical Drive
-  set is fitted over blur instead of cropped.
 
 ## Phase 4c-1: DJ render layout
 
@@ -195,3 +197,18 @@ DJ renders choose the layout by source orientation instead of the studio prefs (
 horizontal/unknown -> `16:9` + `blurred` (whole frame fitted on the 1080x1920 canvas over a blurred cover of itself);
 vertical/square -> `9:16` + `crop`, centred (`cropXPercent` 50 plus a centre `faceBox`, so WebCodecs skips face
 detection). The WebCodecs blurred background is now cover-fit before blurring, like WASM and the server.
+
+## Phase 4c-2: audio-only sets
+
+- The upload picker accepts `audio/*` plus .mp3/.wav/.flac/.m4a. The browser extracts 22.05 kHz mono for analysis
+  exactly as for video.
+- Audio-only uploads render over a static 1080x1920 background (`src/utils/djBackground.ts`): an optional cover image
+  (object-fit cover, 50% black overlay) or a gradient from an FNV-1a hash of the set title, and the clip title (Outfit
+  800, max 3 lines, word wrap, ellipsis) centred between the top 10% and the bottom 20%. The font is awaited first.
+  The canvas is rendered once per clip. WebCodecs draws it every frame; WASM encodes it to bg.png and runs
+  `-loop 1 -framerate 30 -i bg.png ... -t <clip>`.
+- WASM now draws the title on video renders too: the same `drawTitleOnCanvas` as WebCodecs on a transparent
+  title.png, overlaid (`enable` for 5 s / 10 s titles).
+- Verified in real browsers through the UI (`scripts/e2e/dj_upload_render.mjs`), mp3 and wav on both renderers:
+  -14.1 to -14.4 LUFS, -2.1 to -2.3 dBTP. WASM still-image output lasts exactly the clip length
+  (`scripts/e2e/wasm_static_duration.mjs`: 12.5 s -> 375 frames, 45.3 s -> 1359 frames).

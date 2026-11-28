@@ -4,6 +4,7 @@ import { HackerApiKeyInput } from '../HackerApiKeyInput';
 import { useLanguage } from '../../locales';
 import { AnalysisModeSwitch, DjOptionsCard } from '../DjOptionsCard';
 import type { AnalysisMode, DjOptions } from '../../types';
+import { isAudioFile } from '../../utils/djOptions';
 
 export interface SourceInputTabProps {
   isActive: boolean;
@@ -20,6 +21,8 @@ export interface SourceInputTabProps {
   setGdriveUrl: (url: string) => void;
   uploadedVideoFile: File | null;
   setUploadedVideoFile: (file: File | null) => void;
+  coverImageFile: File | null;
+  setCoverImageFile: (file: File | null) => void;
   uploadedVideoInfo: {
     videoId: string;
     filename: string;
@@ -105,6 +108,8 @@ export const SourceInputTab: React.FC<SourceInputTabProps> = ({
   setGdriveUrl,
   uploadedVideoFile,
   setUploadedVideoFile,
+  coverImageFile,
+  setCoverImageFile,
   uploadedVideoInfo,
   setUploadedVideoInfo,
   isUploadingVideo,
@@ -689,7 +694,7 @@ export const SourceInputTab: React.FC<SourceInputTabProps> = ({
                 <input
                   type="file"
                   ref={videoFileInputRef}
-                  accept="video/*,.mp4,.mov,.mkv,.webm,.avi,.m4v"
+                  accept="video/*,.mp4,.mov,.mkv,.webm,.avi,.m4v,audio/*,.mp3,.wav,.flac,.m4a"
                   style={{ display: 'none' }}
                   onChange={(e) => {
                     const file = e.target.files?.[0];
@@ -831,6 +836,15 @@ export const SourceInputTab: React.FC<SourceInputTabProps> = ({
                         </div>
                       </div>
                     </div>
+
+                    {analysisMode === 'dj' && uploadedVideoFile && isAudioFile(uploadedVideoFile) && (
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                        Cover image (optional; otherwise a gradient from the set title):
+                        <input type="file" accept="image/*" disabled={loading}
+                          onChange={(e) => setCoverImageFile(e.target.files?.[0] ?? null)} />
+                        {coverImageFile && <button type="button" onClick={() => setCoverImageFile(null)} style={{ fontSize: '0.75rem' }}>Remove</button>}
+                      </label>
+                    )}
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                       <button

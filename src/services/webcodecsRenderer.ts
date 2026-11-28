@@ -46,6 +46,8 @@ export interface WebCodecsRenderOptions {
   watermarkY?: number;
   // DJ audio polish (gain + fades), applied to the clip PCM before encoding
   audioPolish?: AudioPolish;
+  // Audio-only DJ sets: drawn every frame instead of video (title included)
+  staticBackground?: OffscreenCanvas | HTMLCanvasElement;
   // General
   fileName?: string;
   onProgress?: (percent: number, stage: string, meta?: { frameIndex?: number; totalFrames?: number; fps?: number; etaSec?: number }) => void;
@@ -154,11 +156,16 @@ export function cleanGpuName(raw: string): string {
   return clean || 'Hardware GPU';
 }
 
+/** CSS font shorthand for the title, for document.fonts.load before any drawing. */
+export function titleFontSpec(titleFont: string, sizePx: number): string {
+  return `${getFontWeightForFamily(titleFont)} ${sizePx}px ${getFontFamilyWithFallback(titleFont)}`;
+}
+
 /**
- * Draws the title overlay onto the canvas frame.
+ * Draws the title overlay onto the canvas frame. Also used by the WASM renderer (rendered once to title.png).
  */
-function drawTitleOnCanvas(
-  ctx: CanvasRenderingContext2D,
+export function drawTitleOnCanvas(
+  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
   titleText: string | undefined,
   canvasWidth: number,
   canvasHeight: number,
@@ -541,6 +548,7 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
   const {
     videoSourceUrl,
     audioPolish,
+    staticBackground,
     startTime = 0,
     endTime,
     clipTimeOffset = 0,
@@ -979,11 +987,13 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
     });
   };
 
+  if (titleText?.trim()) await document.fonts.load(titleFontSpec(titleFont, titleFontSizePx), titleText);
+
   // 8. Draw & Encode Loop
   while (currentSec < (startTime + totalDuration)) {
     if (encodeError) throw encodeError;
 
-    await seekTo(currentSec);
+    if (!staticBackground) await seekTo(currentSec);
 
     // Clear canvas
     ctx.fillStyle = '#000000';
@@ -1150,6 +1160,9 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
 
     const elapsedSec = currentSec - startTime;
     const captionTimestamp = (clipTimeOffset > 0 ? (clipTimeOffset + elapsedSec) : currentSec) - subtitleOffsetSeconds;
+
+    // Audio-only set: the static background covers the (empty) video layers
+    if (staticBackground) ctx.drawImage(staticBackground, 0, 0, targetWidth, targetHeight);
 
     // Draw Title Overlay
     drawTitleOnCanvas(

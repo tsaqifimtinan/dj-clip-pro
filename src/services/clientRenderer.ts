@@ -1,6 +1,8 @@
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile, toBlobURL } from '@ffmpeg/util';
 import { polishFilter, resolveGain, type AudioPolish } from '../utils/djAudioPolish';
+import { backgroundPng } from '../utils/djBackground';
+import { drawTitleOnCanvas, titleFontSpec } from './webcodecsRenderer';
 
 let ffmpegInstance: FFmpeg | null = null;
 let isLoaded = false;
@@ -14,6 +16,11 @@ export interface ClientRenderOptions {
   backgroundStyle: 'blur' | 'black' | 'fit' | 'crop' | 'blurred';
   titleText?: string;
   titlePosition?: 'top' | 'center' | 'bottom';
+  titleYPercent?: number;
+  titleFont?: string;
+  titleFontSizePx?: number;
+  titleDuration?: 'entire' | '5s' | '10s';
+  staticBackground?: OffscreenCanvas | HTMLCanvasElement;   // audio-only DJ sets: replaces the video (title included)
   subtitles?: Array<{ start: number; end: number; text: string }>;
   streamerPreset?: 'none' | 'split_top_cam' | 'pip_corner';
   facecamPosition?: string;
@@ -92,6 +99,12 @@ export async function renderClipClientSide(options: ClientRenderOptions): Promis
     faceBox,
     cropXPercent,
     audioPolish,
+    staticBackground,
+    titleText,
+    titleYPercent = 15,
+    titleFont = 'Outfit',
+    titleFontSizePx = 75,
+    titleDuration = 'entire',
     onProgress
   } = options;
 
@@ -291,11 +304,7 @@ export async function renderClipClientSide(options: ClientRenderOptions): Promis
     }
   }
 
-  // Engage hardware threads automatically instead of locking to single thread
-  ffmpegArgs.push(
-    '-filter_complex', filterStr,
-    '-map', '[v]',
-    '-map', '0:a?',
+  const encodeArgs = [
     ...(audioFilter ? ['-af', audioFilter] : []),
     '-c:v', 'libx264',
     '-preset', 'ultrafast',
@@ -304,11 +313,34 @@ export async function renderClipClientSide(options: ClientRenderOptions): Promis
     '-crf', '25',
     '-c:a', 'aac',
     '-b:a', audioPolish ? '192k' : '128k',   // DJ: 128k AAC smears hi-hats first
-    '-shortest',
     '-max_muxing_queue_size', '2048',
     '-movflags', '+faststart',
-    outputName
-  );
+  ];
+  const seekIn = ffmpegArgs.slice(0, ffmpegArgs.indexOf('input.mp4') + 1);
+  const limit = ffmpegArgs.slice(seekIn.length);   // ['-t', dur] after the last input = output duration
+  const extraFiles: string[] = [];
+  let mainArgs: string[];
+  if (staticBackground) {
+    // Audio-only set: one 1080x1920 PNG looped at 30 fps, bounded by -t, so output length = clip length.
+    if (!limit.length) throw new Error('Audio-only render needs the clip start/end');
+    await ffmpeg.writeFile('bg.png', await backgroundPng(staticBackground));
+    extraFiles.push('bg.png');
+    mainArgs = ['-loop', '1', '-framerate', '30', '-i', 'bg.png', ...seekIn, ...limit,
+      '-map', '0:v', '-map', '1:a?', '-tune', 'stillimage', ...encodeArgs, outputName];
+  } else if (titleText?.trim() && targetHeight === 1920) {
+    // Same drawTitleOnCanvas as WebCodecs, on a transparent canvas overlaid on the layout.
+    const tc = new OffscreenCanvas(targetWidth, targetHeight);
+    await document.fonts.load(titleFontSpec(titleFont, titleFontSizePx), titleText);
+    drawTitleOnCanvas(tc.getContext('2d')!, titleText, targetWidth, targetHeight, titleYPercent, titleFont, titleFontSizePx);
+    await ffmpeg.writeFile('title.png', await backgroundPng(tc));
+    extraFiles.push('title.png');
+    const until = titleDuration === '5s' ? 5 : titleDuration === '10s' ? 10 : 0;
+    mainArgs = [...seekIn, '-i', 'title.png', ...limit,
+      '-filter_complex', `${filterStr};[v][1:v]overlay=0:0${until ? `:enable='lte(t,${until})'` : ''}[vt]`,
+      '-map', '[vt]', '-map', '0:a?', '-shortest', ...encodeArgs, outputName];
+  } else {
+    mainArgs = [...ffmpegArgs, '-filter_complex', filterStr, '-map', '[v]', '-map', '0:a?', '-shortest', ...encodeArgs, outputName];
+  }
 
   ffmpeg.on('progress', ({ progress }) => {
     const pct = Math.min(98, 30 + Math.round(progress * 68));
@@ -319,7 +351,7 @@ export async function renderClipClientSide(options: ClientRenderOptions): Promis
 
   if (onProgress) onProgress(35, 'Encoding video on client browser WASM engine...');
   try {
-    const exitCode = await ffmpeg.exec(ffmpegArgs);
+    const exitCode = await ffmpeg.exec(mainArgs);
     if (exitCode !== 0) {
       const errDetails = recentLogs.slice(-5).join('; ') || lastFfmpegLog || 'Encoding error';
       throw new Error(`FFmpeg WASM exited with code ${exitCode}. Details: ${errDetails}`);
@@ -344,6 +376,7 @@ export async function renderClipClientSide(options: ClientRenderOptions): Promis
   try {
     await ffmpeg.deleteFile('input.mp4');
     await ffmpeg.deleteFile(outputName);
+    for (const f of extraFiles) await ffmpeg.deleteFile(f);
   } catch {
     // Ignore cleanup
   }

@@ -297,6 +297,7 @@ export default function App() {
     url: form.url,
     sourceMode: form.sourceMode,
     uploadedVideoFile: form.uploadedVideoFile,
+    coverImageFile: form.coverImageFile,
     loading: analysis.loading,
     isCurrentVideoYouTube,
     setCookieWarningState,

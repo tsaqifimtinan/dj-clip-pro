@@ -18,6 +18,9 @@ export function djRenderLayout(width?: number, height?: number): {
 /** Must equal MAX_CLIP_LEN_SEC in backend/schemas/analyze.py (tests/test_measure_gain.py checks). */
 export const MAX_CLIP_LEN_SEC = 120;
 
+/** Audio-only upload (DJ set as mp3/wav/flac/m4a): rendered over a static background. */
+export const isAudioFile = (f: File) => f.type.startsWith('audio/') || /\.(mp3|wav|flac|m4a|aac|ogg)$/i.test(f.name);
+
 const clamp = (v: number, lo: number, hi: number, fallback: number) =>
   Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : fallback;
 

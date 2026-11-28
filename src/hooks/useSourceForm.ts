@@ -7,6 +7,7 @@ export function useSourceForm() {
   const [twitchUrl, setTwitchUrl] = useState('');
   const [sourceMode, setSourceMode] = useState<'youtube' | 'twitch' | 'gdrive' | 'upload'>('youtube');
   const [uploadedVideoFile, setUploadedVideoFile] = useState<File | null>(null);
+  const [coverImageFile, setCoverImageFile] = useState<File | null>(null);   // DJ audio-only background art
   const [uploadedVideoInfo, setUploadedVideoInfo] = useState<{
     videoId: string;
     filename: string;
@@ -103,6 +104,8 @@ export function useSourceForm() {
     setSourceMode,
     uploadedVideoFile,
     setUploadedVideoFile,
+    coverImageFile,
+    setCoverImageFile,
     uploadedVideoInfo,
     setUploadedVideoInfo,
     isUploadingVideo,
