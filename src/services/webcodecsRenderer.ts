@@ -438,6 +438,55 @@ async function normalizeAudioBuffer(
 }
 
 /**
+ * AAC encoder delay (priming samples) for this config: encode one click, decode it, see where it lands.
+ * Encoders differ (Chrome on macOS / AudioToolbox: 2112) and mp4-muxer writes no edit list, so the renderer
+ * trims the priming itself. 0 if it can't be measured (old behaviour: audio late by the priming).
+ */
+async function measureAacDelay(config: { codec: string; sampleRate: number; numberOfChannels: number; bitrate: number }): Promise<number> {
+  const W = window as any;
+  try {
+    const chunks: any[] = [];
+    let decoderConfig: any = null;
+    const enc = new W.AudioEncoder({
+      output: (c: any, m: any) => { chunks.push(c); if (m?.decoderConfig) decoderConfig = m.decoderConfig; },
+      error: () => {},
+    });
+    enc.configure(config);
+    const n = 8192, at = 4096, ch = config.numberOfChannels;
+    const data = new Float32Array(n * ch);
+    for (let c = 0; c < ch; c++) data[c * n + at] = 0.9;
+    const frame = new W.AudioData({ format: 'f32-planar', sampleRate: config.sampleRate, numberOfFrames: n, numberOfChannels: ch, timestamp: 0, data });
+    enc.encode(frame);
+    frame.close();
+    await enc.flush();
+    enc.close();
+
+    const out: number[] = [];
+    const dec = new W.AudioDecoder({
+      output: (a: any) => {
+        const x = new Float32Array(a.numberOfFrames);
+        a.copyTo(x, { planeIndex: 0, format: 'f32-planar' });
+        out.push(...x);
+        a.close();
+      },
+      error: () => {},
+    });
+    dec.configure(decoderConfig);
+    for (const c of chunks) dec.decode(c);
+    await dec.flush();
+    dec.close();
+
+    let peak = 0;
+    for (let i = 1; i < out.length; i++) if (Math.abs(out[i]) > Math.abs(out[peak])) peak = i;
+    const delay = peak - at;
+    return Math.abs(out[peak]) > 0.1 && delay >= 0 ? delay : 0;
+  } catch (err) {
+    console.warn('[WebCodecs GPU] AAC delay measurement failed; audio will lag by the encoder priming:', err);
+    return 0;
+  }
+}
+
+/**
  * Extracts and decodes audio data from the source video URL for WebCodecs muxing.
  * Multi-tiered strategy:
  * 1. Fast dedicated backend /api/clip-audio endpoint (returns raw WAV stream from server FFmpeg)
@@ -852,8 +901,27 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
     let audioChunksCount = 0;
 
     try {
+      const encoderConfig = {
+        codec: audioEncoderCodec,
+        numberOfChannels: audioData.numberOfChannels,
+        sampleRate: audioData.sampleRate,
+        bitrate: audioBitrate,
+      };
+      // Trim the AAC priming without an edit list: pad the input so priming + pad is a whole number of 1024-sample
+      // frames, then drop those frames. The first kept packet decodes to clip sample 0 at pts 0 in every player.
+      const chunkSize = 1024;
+      const delay = audioCodec === 'aac' ? await measureAacDelay(encoderConfig) : 0;
+      const pad = (chunkSize - (delay % chunkSize)) % chunkSize;
+      const skipChunks = (delay + pad) / chunkSize;
+      let pendingMeta: any = null;
+      let seen = 0;
+      if (delay) console.info(`[WebCodecs GPU] AAC priming ${delay} samples: pad ${pad}, drop ${skipChunks} packets.`);
+
       const audioEncoder = new (window as any).AudioEncoder({
         output: (chunk: any, meta: any) => {
+          if (meta?.decoderConfig) pendingMeta = meta;
+          if (seen++ < skipChunks) return;
+          if (pendingMeta) { meta = pendingMeta; pendingMeta = null; }
           audioChunksCount++;
           const chunkData = new Uint8Array(chunk.byteLength);
           chunk.copyTo(chunkData);
@@ -868,16 +936,10 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
         }
       });
 
-      audioEncoder.configure({
-        codec: audioEncoderCodec,
-        numberOfChannels: audioData.numberOfChannels,
-        sampleRate: audioData.sampleRate,
-        bitrate: audioBitrate,
-      });
+      audioEncoder.configure(encoderConfig);
 
-      // Encode audio chunks (1024 samples per frame)
-      const chunkSize = 1024;
-      const totalAudioFrames = audioData.channelData[0].length;
+      // Encode audio chunks (1024 samples per frame); the first `pad` samples are silence
+      const totalAudioFrames = audioData.channelData[0].length + pad;
       for (let offset = 0; offset < totalAudioFrames; offset += chunkSize) {
         if (audioEncodeError) throw audioEncodeError;
         const end = Math.min(totalAudioFrames, offset + chunkSize);
@@ -885,8 +947,9 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
         const timestampUs = Math.round((offset / audioData.sampleRate) * 1_000_000);
 
         const block = new Float32Array(length * audioData.numberOfChannels);
+        const from = Math.max(0, offset - pad);
         for (let ch = 0; ch < audioData.numberOfChannels; ch++) {
-          block.set(audioData.channelData[ch].subarray(offset, end), ch * length);
+          block.set(audioData.channelData[ch].subarray(from, end - pad), ch * length + (from - (offset - pad)));
         }
 
         const audioFrame = new (window as any).AudioData({
