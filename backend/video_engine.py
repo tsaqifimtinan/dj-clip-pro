@@ -915,10 +915,16 @@ def download_clip_segment(
     else:
         clean_url = clean_raw
 
-    is_online_stream = is_yt or is_tw or clean_url.startswith("http://") or clean_url.startswith("https://")
-    local_source = None
+    # An absolute path to an existing file (the router-validated localhost "Use file path" source; every other
+    # caller normalizes to http(s):// or /api/video/ first) is used as-is: no URL decoding or name matching.
+    local_source = Path(video_url) if os.path.isabs(video_url) and os.path.isfile(video_url) else None
+    is_online_stream = local_source is None and (
+        is_yt or is_tw or clean_url.startswith("http://") or clean_url.startswith("https://"))
+    if is_online_stream:
+        from backend.utils.local_source import refuse_local_id_for_download
+        refuse_local_id_for_download(clean_raw)
 
-    if not is_online_stream:
+    if local_source is None and not is_online_stream:
         # Check local uploaded or Google Drive files
         if os.path.exists(clean_raw):
             local_source = Path(clean_raw)
@@ -1483,6 +1489,8 @@ def download_full_raw_video(
     If max_end_time is provided (e.g. for batch rendering specific clips), downloads
     the required prefix range to accelerate acquisition by 10-50x.
     """
+    from backend.utils.local_source import refuse_local_id_for_download
+    refuse_local_id_for_download(video_url)   # local sources never need a full download: they are on disk
     clean_raw = urllib.parse.unquote(video_url.strip())
     clean_name = os.path.basename(clean_raw.split("?")[0]).strip()
 
@@ -4182,6 +4190,8 @@ def extract_clip_frame(video_url: str, video_id: str, timestamp: float = 0.0, co
         else:
             clean_url = video_url.strip() if video_url else f"https://www.youtube.com/watch?v={video_id}"
         temp_slice = frames_dir / f"slice_{safe_id}_{sec}.mp4"
+        from backend.utils.local_source import refuse_local_id_for_download
+        refuse_local_id_for_download(f"{clean_url} {video_id}")
         try:
             with ephemeral_cookies_file(cookies_content) as temp_cookies:
                 base_cmd = get_yt_dlp_base_cmd(include_cookies=True, cookies_path=temp_cookies)

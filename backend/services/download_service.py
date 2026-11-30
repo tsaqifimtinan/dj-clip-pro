@@ -391,7 +391,8 @@ async def run_raw_clip_download_job(
     end_time: float,
     title: str,
     cookies_content: Optional[str] = None,
-    proxy: Optional[str] = None
+    proxy: Optional[str] = None,
+    is_local: bool = False,
 ):
     clean_title = re.sub(r'[\\/*?:"<>|]', "", (title or "clip").strip())
     if not clean_title:
@@ -410,8 +411,8 @@ async def run_raw_clip_download_job(
         raw_clip_download_jobs[job_id]["step_name"] = "Potong Klip"
         raw_clip_download_jobs[job_id]["stage"] = "Memeriksa video master lokal..."
 
-        # Check master source video first
-        source_video = find_master_source_video(video_id, v_url)
+        # Local source: v_url is the router-resolved registered path; no master lookup or filename matching
+        source_video = Path(v_url) if is_local else find_master_source_video(video_id, v_url)
 
         # Fallback to local file candidate scan if find_master_source_video didn't match
         if not source_video:

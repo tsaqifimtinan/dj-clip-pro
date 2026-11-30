@@ -86,6 +86,7 @@ const CAPTION_STYLE_CONFIG: Record<CaptionStyle, { highlight: string; sample: [s
 };
 
 interface ClipStudioSectionProps {
+  sourceType?: string;   // result.source_type: 'local' plays from /api/local-media and is named by id only
   videoUrl: string;
   videoId: string;
   allClips: ViralClip[];
@@ -376,6 +377,7 @@ function getSavedStudioPreferences(): Partial<StudioPreferences> {
 export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
   videoUrl,
   videoId,
+  sourceType,
   allClips,
   markedClips,
   activeClip,
@@ -395,7 +397,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
   transcript = [],
 }) => {
   const { t } = useLanguage();
-  const isYouTube = !videoId?.startsWith('upload_') && !videoId?.startsWith('gdrive_') && !videoId?.startsWith('twitch_') && !videoUrl?.includes('/api/video') && !videoUrl?.includes('twitch.tv');
+  const isYouTube = !videoId?.startsWith('upload_') && !videoId?.startsWith('gdrive_') && !videoId?.startsWith('twitch_') && sourceType !== 'local' && !videoUrl?.includes('/api/video') && !videoUrl?.includes('twitch.tv');
   const isTwitch = Boolean(videoId?.startsWith('twitch_') || videoUrl?.includes('twitch.tv'));
   const [hasCookies, setHasCookies] = useState<boolean>(() => hasStoredCookies());
 
@@ -865,7 +867,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
 
         const userCookies = getStoredCookies();
         const cookiesParam = userCookies ? `&cookies=${encodeURIComponent(userCookies)}` : '';
-        const res = await fetch(`/api/detect-face?video_id=${encodeURIComponent(videoId)}&timestamp=${clipStart}&video_url=${encodeURIComponent(videoUrl || '')}&facecam_position=${encodeURIComponent(facecamPosition)}&streamer_preset=${encodeURIComponent(streamerPreset)}${cookiesParam}`);
+        const res = await fetch(`/api/detect-face?video_id=${encodeURIComponent(videoId)}&timestamp=${clipStart}&video_url=${encodeURIComponent(videoUrl || '')}&facecam_position=${encodeURIComponent(facecamPosition)}&streamer_preset=${encodeURIComponent(streamerPreset)}${cookiesParam}${sourceType === 'local' ? '&source_type=local' : ''}`);
         if (res.ok && isMounted) {
           const data = await res.json();
           if (data && typeof data.cx === 'number') {
@@ -878,7 +880,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
     };
     fetchFace();
     return () => { isMounted = false; };
-  }, [videoId, previewClipIndex, clipStart, videoUrl, facecamPosition, streamerPreset]);
+  }, [videoId, previewClipIndex, clipStart, videoUrl, facecamPosition, streamerPreset, sourceType]);
 
   // Calculate horizontal crop percentage (0 = leftmost edge, 50 = center, 100 = rightmost edge)
   const previewCropPercent = useMemo(() => {

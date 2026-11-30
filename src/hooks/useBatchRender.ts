@@ -6,9 +6,9 @@ import { renderClipWebCodecs, isWebCodecsGpuSupported } from '../services/webcod
 import { renderClipClientSide, triggerBrowserDownload } from '../services/clientRenderer';
 import type { AudioPolish } from '../utils/djAudioPolish';
 import { djRenderLayout, isAudioFile } from '../utils/djOptions';
-import { renderDjBackground } from '../utils/djBackground';
+import { backgroundPng, renderDjBackground } from '../utils/djBackground';
 import { extractVideoClientMetadata } from '../utils/audioExtractor';
-import { resolveUploadRenderer, type BrowserRenderer } from '../utils/renderRouting';
+import { resolveUploadRenderer, sourceRoute, type BrowserRenderer } from '../utils/renderRouting';
 import type { RenderSettings, BatchRenderProgress, SourcePrepProgress, AnalyzeResponse } from '../types';
 
 export interface UseBatchRenderProps {
@@ -133,19 +133,25 @@ export function useBatchRender({
     // Applied here so the server path and both browser renderers see the same settings.
     // Layout is chosen by source orientation, not inherited from the studio prefs (default 9:16 + black).
     let settings: RenderSettings = rawSettings;
+    // Every routing decision below comes from the result's source_type (sourceRoute), never from the id.
+    const route = sourceRoute(result, { url, hasLocalFile: sourceMode === 'upload' && Boolean(uploadedVideoFile) });
+    const isLocalSource = route.serverRenderOnly;   // local: the server reads the registered file in place
+    const localAudioOnly = route.type === 'local' && !result.source_width;
     if (result.clips?.some(c => c.kind)) {
-      const dims = sourceMode === 'upload' && uploadedVideoFile
+      const dims = isLocalSource
+        ? (localAudioOnly ? { width: 1080, height: 1920 } : { width: result.source_width, height: result.source_height })
+        : sourceMode === 'upload' && uploadedVideoFile
         ? await extractVideoClientMetadata(uploadedVideoFile).then(m => { URL.revokeObjectURL(m.objectUrl); return m; }).catch(() => null)
         : null;
       settings = { ...rawSettings, ...djRenderLayout(dims?.width, dims?.height),
-        subtitlesEnabled: false, captionStyle: 'none', enableFaceTracking: false, audioFadeSec: 0.3, loudnorm: true };
+        subtitlesEnabled: false, captionStyle: 'none', enableFaceTracking: false, audioFadeSec: 0.3, loudnorm: true,
+        // audio-only: the 4c-2 background already carries the clip title
+        ...(localAudioOnly ? { titlePosition: 'none' as const } : {}) };
     }
     lastRenderSettingsRef.current = settings;
 
     // A DJ upload's server copy is the 22 kHz mono analysis WAV (no video). After a reload the local File is gone.
-    const isDjResult = Boolean(result.clips?.some(c => c.kind));
-    const isUploadResult = result.source_type === 'upload' || Boolean(result.video_id?.startsWith('upload_'));
-    if (isDjResult && isUploadResult && !(sourceMode === 'upload' && uploadedVideoFile)) {
+    if (route.needsLocalFile) {
       alert('Re-select the original file to render this clip');
       return;
     }
@@ -167,7 +173,7 @@ export function useBatchRender({
 
     setIsLaunchingRender(true);
 
-    const isClientMode = !isMobileDevice() && (
+    const isClientMode = !isLocalSource && !isMobileDevice() && (
       settings.renderEngine === 'client' ||
       settings.hardwareAccel === 'browser_wasm' ||
       settings.hardwareAccel === 'client_gpu' ||
@@ -814,17 +820,23 @@ export function useBatchRender({
 
     try {
       const userCookies = getStoredCookies();
+      // Audio-only local set: the same 4c-2 background the browser renderers draw, uploaded once per clip as a PNG.
+      const serverClips = localAudioOnly
+        ? await Promise.all(settings.selectedClips.map(async c => {
+            const png = await backgroundPng(await renderDjBackground(c.title_suggestion || c.title, result.title, coverImageFile));
+            const fd = new FormData();
+            fd.append('file', new Blob([png as BlobPart], { type: 'image/png' }), 'dj_bg.png');
+            const up = await fetch('/api/upload-watermark', { method: 'POST', body: fd });
+            if (!up.ok) throw new Error('Could not upload the DJ background image');
+            return { ...c, background_image: (await up.json()).file_path as string };
+          }))
+        : settings.selectedClips;
       const resp = await fetch('/api/render-batch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          video_url: (result.video_url && !result.video_url.startsWith('blob:'))
-            ? result.video_url
-            : (result.video_id?.startsWith('upload_') || result.video_id?.startsWith('gdrive_'))
-              ? `/api/video/${result.video_id}`
-              : url || `https://www.youtube.com/watch?v=${result.video_id}`,
-          video_id: result.video_id,
-          clips: settings.selectedClips,
+          ...route.request,   // local: { video_id, source_type: 'local' }; the server resolves the file
+          clips: serverClips,
           cookies: userCookies || undefined,
           settings: {
             aspect_ratio: settings.aspectRatio,

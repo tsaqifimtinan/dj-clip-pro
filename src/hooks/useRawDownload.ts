@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import type { AnalyzeResponse, ViralClip } from '../types';
 import { getStoredCookies, hasStoredCookies } from '../utils/cookieUtils';
 import { renderClipClientSide, triggerBrowserDownload } from '../services/clientRenderer';
+import { sourceRoute } from '../utils/renderRouting';
 
 interface UseRawDownloadOptions {
   result: AnalyzeResponse | null;
@@ -82,11 +83,7 @@ export function useRawDownload({
       }
     }
 
-    const targetUrl = (result.video_url && !result.video_url.startsWith('blob:'))
-      ? result.video_url
-      : (result.video_id?.startsWith('gdrive_') || result.video_id?.startsWith('upload_'))
-        ? `/api/video/${result.video_id}`
-        : (url.trim() ? url.trim() : `https://www.youtube.com/watch?v=${result.video_id}`);
+    const source = sourceRoute(result, { url });   // source_type decides; a local file is named by id only
     setIsDownloadingRaw(true);
     setRawDownloadProgress({
       jobId: '',
@@ -105,8 +102,7 @@ export function useRawDownload({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          video_url: targetUrl,
-          video_id: result.video_id,
+          ...source.request,
           title: result.title,
           cookies: userCookies || undefined,
         })
@@ -269,11 +265,7 @@ export function useRawDownload({
     }));
     setToastMessage(`${t.results.downloadingRawClip} "${clip.title}"`);
 
-    const targetUrl = (result.video_url && !result.video_url.startsWith('blob:'))
-      ? result.video_url
-      : (result.video_id?.startsWith('gdrive_') || result.video_id?.startsWith('upload_'))
-        ? `/api/video/${result.video_id}`
-        : (url.trim() ? url.trim() : `https://www.youtube.com/watch?v=${result.video_id}`);
+    const source = sourceRoute(result, { url });   // source_type decides; a local file is named by id only
 
     try {
       const userCookies = getStoredCookies();
@@ -281,8 +273,7 @@ export function useRawDownload({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          video_url: targetUrl,
-          video_id: result.video_id,
+          ...source.request,
           start_time: clip.start_time,
           end_time: clip.end_time,
           title: clip.title,

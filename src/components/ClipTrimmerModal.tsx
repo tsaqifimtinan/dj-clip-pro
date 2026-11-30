@@ -65,6 +65,7 @@ export const ClipTrimmerModal: React.FC<ClipTrimmerModalProps> = ({
   const isDirectVideo = Boolean(
     sourceType === 'gdrive' ||
     sourceType === 'upload' ||
+    sourceType === 'local' ||
     videoId?.startsWith('gdrive_') ||
     videoId?.startsWith('upload_') ||
     videoUrl?.startsWith('/api/video/') ||

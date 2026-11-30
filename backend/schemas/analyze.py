@@ -68,6 +68,7 @@ class AnalyzeRequest(BaseModel):
     transcript_language: Optional[str] = Field("id", description="Target transcript language for YouTube auto transcripts: 'id' or 'en'")
     mode: Literal["transcript", "dj"] = Field("transcript", description="'dj' = audio-only drop/peak detection, no API key needed")
     dj: Optional[DjOptions] = Field(None, description="DJ mode options")
+    source_path: Optional[str] = Field(None, description="DJ mode, localhost + local install only: absolute path of a media file read in place")
 
 class HeatmapPoint(BaseModel):
     start_time: float
@@ -92,3 +93,5 @@ class AnalyzeResponse(BaseModel):
     model: Optional[str] = None
     video_url: Optional[str] = None
     source_type: Optional[str] = "youtube"
+    source_width: Optional[int] = None    # "local" sources: video size; None = audio-only
+    source_height: Optional[int] = None

@@ -14,3 +14,50 @@ export function resolveUploadRenderer(
   if (!hasVideoEncoder || hardwareAccel === 'cpu' || hardwareAccel === 'browser_wasm') return 'wasm';
   return 'webcodecs';
 }
+
+export type SourceType = 'youtube' | 'upload' | 'gdrive' | 'twitch' | 'local';
+
+type RoutableResult = { video_id: string; video_url?: string; source_type?: SourceType; clips?: { kind?: unknown }[] };
+
+/** The result's source type: the server's explicit `source_type`. Id prefixes are only read for results cached
+ *  before the field existed, and never yield 'local' (a local source is only ever named by the server). */
+export function resultSourceType(r: RoutableResult): SourceType {
+  if (r.source_type) return r.source_type;
+  const id = r.video_id || '';
+  if (id.startsWith('twitch_')) return 'twitch';
+  if (id.startsWith('gdrive_')) return 'gdrive';
+  if (id.startsWith('upload_')) return 'upload';
+  return 'youtube';
+}
+
+export interface SourceRoute {
+  type: SourceType;
+  /** <video src> for in-app playback; null = YouTube/Twitch embed. */
+  playbackUrl: string | null;
+  /** Source fields for server endpoints (render-batch, download-raw-clip, detect-face, ...). */
+  request: { video_id: string; video_url: string; source_type?: 'local' };
+  /** The browser has no copy (local: the server reads the file in place), so render and polish on the server. */
+  serverRenderOnly: boolean;
+  /** DJ upload: the server copy is the 22 kHz analysis audio, so rendering needs the original File re-selected. */
+  needsLocalFile: boolean;
+}
+
+/** One place that decides how every consumer reaches a result's media. */
+export function sourceRoute(r: RoutableResult, opts: { url?: string; hasLocalFile?: boolean } = {}): SourceRoute {
+  const type = resultSourceType(r);
+  const id = r.video_id;
+  const usable = r.video_url && !r.video_url.startsWith('blob:') ? r.video_url : '';
+  if (type === 'local') {
+    return { type, playbackUrl: `/api/local-media/${id}`,
+      request: { video_id: id, video_url: '', source_type: 'local' }, serverRenderOnly: true, needsLocalFile: false };
+  }
+  const serverFile = type === 'upload' || type === 'gdrive';
+  const video_url = usable || (serverFile ? `/api/video/${id}` : (opts.url?.trim() || `https://www.youtube.com/watch?v=${id}`));
+  return {
+    type,
+    playbackUrl: r.video_url || (serverFile ? `/api/video/${id}` : null),
+    request: { video_id: id, video_url },
+    serverRenderOnly: false,
+    needsLocalFile: type === 'upload' && Boolean(r.clips?.some(c => c.kind)) && !opts.hasLocalFile,
+  };
+}

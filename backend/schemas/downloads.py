@@ -6,6 +6,7 @@ class RawVideoDownloadRequest(BaseModel):
     video_id: str
     title: Optional[str] = None
     cookies: Optional[str] = None
+    source_type: Optional[str] = None   # "local": video_id is a registered local file
 
 class PrepareSourceRequest(BaseModel):
     video_url: Optional[str] = None
@@ -13,6 +14,7 @@ class PrepareSourceRequest(BaseModel):
     cookies: Optional[str] = None
     max_end_time: Optional[float] = None
     clips: Optional[List[Dict[str, Any]]] = None
+    source_type: Optional[str] = None
 
 class RawClipDownloadRequest(BaseModel):
     video_url: str
@@ -22,6 +24,7 @@ class RawClipDownloadRequest(BaseModel):
     title: Optional[str] = None
     cookies: Optional[str] = None
     proxy: Optional[str] = None
+    source_type: Optional[str] = None   # "local": slice the registered file in place
 
 class CookiesSaveRequest(BaseModel):
     cookies: Optional[str] = None

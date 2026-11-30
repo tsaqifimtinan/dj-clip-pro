@@ -11,6 +11,7 @@ from typing import Optional
 from fastapi import APIRouter, File, Form, HTTPException, Request, Response, UploadFile, status
 from fastapi.responses import FileResponse, StreamingResponse
 
+from backend.utils.local_source import resolve_local_id, resolve_media_ref
 from backend.utils.text import canonical_video_url
 from backend.config import (
     EXPORTS_DIR,
@@ -414,6 +415,12 @@ def get_video_file(file_name: str, request: Request):
     )
 
 
+@router.get("/api/local-media/{video_id}")
+def get_local_media(video_id: str, request: Request):
+    """Playback of a registered local source (localhost only). Range requests are served by FileResponse."""
+    return FileResponse(resolve_local_id(video_id, request))
+
+
 @router.post("/api/upload-bgm")
 async def upload_bgm(file: UploadFile = File(...)):
     if not file.filename:
@@ -533,17 +540,20 @@ def get_watermark_file(file_name: str):
 
 @router.get("/api/clip-frame")
 async def get_clip_frame(
+    request: Request,
     video_id: str,
     timestamp: float = 0.0,
     video_url: Optional[str] = None,
-    cookies: Optional[str] = None
+    cookies: Optional[str] = None,
+    source_type: Optional[str] = None,
 ):
     """
     Returns an extracted real video frame at timestamp for the real video preview.
     Guarantees returning a real video frame, never a promotional thumbnail.
     """
+    ref, is_local = resolve_media_ref(request, video_id, video_url, source_type)   # 403/422 before the try
     try:
-        effective_vurl = video_url or canonical_video_url(video_id)
+        effective_vurl = ref or canonical_video_url(video_id)
         frame_path = await asyncio.to_thread(extract_clip_frame, effective_vurl, video_id, timestamp, cookies)
         if frame_path and os.path.exists(frame_path):
             return FileResponse(frame_path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
@@ -555,12 +565,14 @@ async def get_clip_frame(
 
 @router.get("/api/detect-face")
 async def detect_face(
+    request: Request,
     video_id: str,
     timestamp: float = 0.0,
     video_url: Optional[str] = None,
     facecam_position: Optional[str] = "auto",
     streamer_preset: Optional[str] = "none",
-    cookies: Optional[str] = None
+    cookies: Optional[str] = None,
+    source_type: Optional[str] = None,
 ):
     """
     Detects speaker face coordinates (cx, cy, w, h) on the video at timestamp.
@@ -577,9 +589,12 @@ async def detect_face(
         "h": 0.25,
         "frame_url": f"/api/clip-frame?video_id={video_id}&timestamp={timestamp}"
     }
+    ref, is_local = resolve_media_ref(request, video_id, video_url, source_type)
+    if is_local:
+        default_res["frame_url"] += "&source_type=local"
     try:
         # First try to extract or get the cached frame
-        effective_vurl = video_url or canonical_video_url(video_id)
+        effective_vurl = ref or canonical_video_url(video_id)
         frame_path = await asyncio.to_thread(extract_clip_frame, effective_vurl, video_id, timestamp, cookies)
         if frame_path and os.path.exists(frame_path):
             box = await asyncio.to_thread(
@@ -588,7 +603,7 @@ async def detect_face(
                 facecam_position or "auto",
                 streamer_preset or "none"
             )
-            box["frame_url"] = f"/api/clip-frame?video_id={video_id}&timestamp={timestamp}"
+            box["frame_url"] = default_res["frame_url"]
             return box
 
         # If frame extract didn't complete, check local candidates

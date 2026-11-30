@@ -174,6 +174,7 @@ export default function App() {
     gdriveUrl: form.gdriveUrl,
     twitchUrl: form.twitchUrl,
     uploadedVideoFile: form.uploadedVideoFile,
+    localPath: form.localPath,
     uploadedVideoInfo: form.uploadedVideoInfo,
     setUploadedVideoInfo: form.setUploadedVideoInfo,
     setIsUploadingVideo: form.setIsUploadingVideo,
@@ -207,7 +208,7 @@ export default function App() {
   // Source type helper
   const isCurrentVideoYouTube = useCallback(() => {
     if (form.sourceMode === 'upload' || form.sourceMode === 'gdrive' || form.sourceMode === 'twitch') return false;
-    if (result?.source_type === 'upload' || result?.source_type === 'gdrive' || result?.source_type === 'twitch') return false;
+    if (result?.source_type === 'upload' || result?.source_type === 'gdrive' || result?.source_type === 'twitch' || result?.source_type === 'local') return false;
     if (result?.video_id?.startsWith('upload_') || result?.video_id?.startsWith('gdrive_') || result?.video_id?.startsWith('twitch_')) return false;
     if (result?.video_url?.includes('/api/video/') || result?.video_url?.includes('twitch.tv')) return false;
     return true;

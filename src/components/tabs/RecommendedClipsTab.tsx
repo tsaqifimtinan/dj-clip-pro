@@ -21,6 +21,7 @@ import {
 import { HeatmapTimeline } from '../HeatmapTimeline';
 import { useLanguage } from '../../locales';
 import type { HistoryEntry, AnalyzeResponse, ViralClip } from '../../types';
+import { sourceRoute } from '../../utils/renderRouting';
 import { formatSeconds, extractHashtagsAndText } from '../../utils/formatUtils';
 
 export interface RecommendedClipsTabProps {
@@ -953,11 +954,11 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                       <h2 style={{ fontSize: '1.25rem', lineHeight: 1.3 }}>{result.title}</h2>
 
                       <div className="video-wrapper" style={{ position: 'relative' }}>
-                        {(result.video_url || result.source_type === 'upload' || result.source_type === 'gdrive' || result.video_id?.startsWith('upload_') || result.video_id?.startsWith('gdrive_')) ? (
+                        {sourceRoute(result).playbackUrl ? (
                           <video
                             key={`direct-player-${result.video_id}`}
                             ref={directVideoPlayerRef}
-                            src={result.video_url ? encodeURI(result.video_url) : `/api/video/${encodeURIComponent(result.video_id)}`}
+                            src={encodeURI(sourceRoute(result).playbackUrl!)}
                             controls
                             playsInline
                             preload="auto"

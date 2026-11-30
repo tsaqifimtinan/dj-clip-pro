@@ -166,6 +166,7 @@ export const ClipStudioTab: React.FC<ClipStudioTabProps> = ({
           <ClipStudioSection
             videoUrl={result.video_url || url}
             videoId={result.video_id}
+            sourceType={result.source_type}
             allClips={result.clips}
             transcript={result.transcript || []}
             markedClips={markedClipsList}

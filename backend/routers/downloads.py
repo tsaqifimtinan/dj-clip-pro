@@ -7,10 +7,11 @@ import time
 import uuid
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 
 from backend.config import EXPORTS_DIR, logger
 from backend.schemas.downloads import PrepareSourceRequest, RawClipDownloadRequest, RawVideoDownloadRequest
+from backend.utils.local_source import resolve_media_ref
 from backend.services.download_service import (
     cancel_master_source_job,
     cancel_raw_download_job,
@@ -57,11 +58,13 @@ async def get_source_status(
 
 
 @router.post("/api/prepare-source")
-async def handle_prepare_source(req: PrepareSourceRequest, background_tasks: BackgroundTasks):
+async def handle_prepare_source(req: PrepareSourceRequest, background_tasks: BackgroundTasks, http_request: Request):
     """
     Initiates Phase 1: Downloading/acquiring the full master source video (1080p).
     If already cached, completes immediately.
     """
+    if resolve_media_ref(http_request, req.video_id, req.video_url, req.source_type)[1]:
+        raise HTTPException(status_code=422, detail="Local files render on the server from disk; nothing to prepare.")
     v_url = req.video_url.strip() if req.video_url else ""
     if req.video_id and (req.video_id.startswith("gdrive_") or req.video_id.startswith("upload_")):
         if not v_url.startswith("/api/video/"):
@@ -141,7 +144,9 @@ async def handle_cancel_prepare_source(job_id: str):
 
 
 @router.post("/api/download-raw-video")
-async def handle_download_raw_video(req: RawVideoDownloadRequest, background_tasks: BackgroundTasks):
+async def handle_download_raw_video(req: RawVideoDownloadRequest, background_tasks: BackgroundTasks, http_request: Request):
+    if resolve_media_ref(http_request, req.video_id, req.video_url, req.source_type)[1]:
+        raise HTTPException(status_code=422, detail="This file is already on your computer; nothing to download.")
     v_url = req.video_url.strip() if req.video_url else ""
     if req.video_id and (req.video_id.startswith("gdrive_") or req.video_id.startswith("upload_")):
         if not v_url.startswith("/api/video/"):
@@ -192,9 +197,12 @@ async def handle_cancel_raw_download(job_id: str):
 
 
 @router.post("/api/download-raw-clip")
-async def handle_download_raw_clip(req: RawClipDownloadRequest, background_tasks: BackgroundTasks):
-    v_url = req.video_url.strip() if req.video_url else ""
-    if req.video_id and (req.video_id.startswith("gdrive_") or req.video_id.startswith("upload_")):
+async def handle_download_raw_clip(req: RawClipDownloadRequest, background_tasks: BackgroundTasks, http_request: Request):
+    ref, is_local = resolve_media_ref(http_request, req.video_id, req.video_url, req.source_type)
+    v_url = (req.video_url or "").strip()
+    if is_local:
+        v_url = ref   # registered, re-validated path: sliced in place, never looked up online
+    elif req.video_id and (req.video_id.startswith("gdrive_") or req.video_id.startswith("upload_")):
         if not v_url.startswith("/api/video/"):
             v_url = f"/api/video/{req.video_id}"
     elif not v_url:
@@ -235,7 +243,8 @@ async def handle_download_raw_clip(req: RawClipDownloadRequest, background_tasks
         req.end_time,
         req.title,
         req.cookies,
-        req.proxy
+        req.proxy,
+        is_local,
     )
     return {"job_id": job_id, "status": "starting"}
 

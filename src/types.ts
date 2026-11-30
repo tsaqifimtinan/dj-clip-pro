@@ -65,7 +65,9 @@ export interface AnalyzeResponse {
   transcript?: TranscriptLine[];
   model?: string;
   video_url?: string;
-  source_type?: 'youtube' | 'upload' | 'gdrive' | 'twitch';
+  source_type?: 'youtube' | 'upload' | 'gdrive' | 'twitch' | 'local';
+  source_width?: number;     // 'local': video size; absent = audio-only
+  source_height?: number;
 }
 
 export type AspectRatioOption = '9:16' | '1:1' | '4:3' | '16:9' | '16:9_landscape';

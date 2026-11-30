@@ -16,6 +16,7 @@ from backend.services.dj_audio_service import (
 from backend.services.gdrive_service import download_google_drive_video, is_google_drive_url
 from backend.services.youtube_service import download_youtube_audio_file, fetch_video_metadata
 from backend.utils.sse import _sse
+from backend.utils.local_source import register_local_source, video_dims
 from backend.utils.text import extract_video_id
 from backend.video_engine import measure_clip_gain
 
@@ -99,7 +100,13 @@ async def _run(request: AnalyzeRequest) -> AsyncIterator[str]:
         logger.warning(f"DJ mode: ignoring range_start={request.range_start} range_end={request.range_end}")
         yield _sse({"warning": msg, "step": 1, "stage": "Range Ignored", "detail": msg, "message": msg})
 
-    if is_google_drive_url(url):
+    width = height = None
+    if request.source_path:   # validated + resolved by the router (localhost, local install only)
+        src = Path(request.source_path)
+        video_id = register_local_source(src)   # from here on clients refer to it by id; the server owns the path
+        title, channel, source_type, video_url = src.stem, "Local File", "local", f"/api/local-media/{video_id}"
+        width, height = await asyncio.to_thread(video_dims, src)
+    elif is_google_drive_url(url):
         src = await asyncio.to_thread(download_google_drive_video, url, None)
         video_id, title, channel, source_type = src.stem, src.stem, "Google Drive", "gdrive"
         video_url: str | None = f"/api/video/{src.name}"
@@ -158,6 +165,7 @@ async def _run(request: AnalyzeRequest) -> AsyncIterator[str]:
         heatmap=[HeatmapPoint(**p) for p in energy_curve(features)],
         summary=_summary(moments), clips=[_to_clip(m, g) for m, g in zip(moments, gains)], transcript=[],
         model=ENGINE, video_url=video_url, source_type=source_type,
+        source_width=width, source_height=height,
     )
     logger.info(f"DJ analysis: {video_id} bpm={features.bpm:.1f} moments={len(moments)} heat_blend={bonus is not None}")
     yield _sse({"done": True, "result": result.model_dump()})

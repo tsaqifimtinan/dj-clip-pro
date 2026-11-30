@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import type { AnalyzeResponse, ViralClip } from '../types';
+import type { SourceType } from '../utils/renderRouting';
 
 interface UseVideoPlayerOptions {
   result: AnalyzeResponse | null;
@@ -111,7 +112,8 @@ export function useVideoPlayer({ result, setActiveClip }: UseVideoPlayerOptions)
     }
   }, [startTracking, stopTracking]);
 
-  const initPlayer = useCallback((videoId: string, forceRecreate = false) => {
+  const initPlayer = useCallback((videoId: string, forceRecreate = false, sourceType?: SourceType) => {
+    if (sourceType === 'local') return;   // played by a <video> from /api/local-media, never the YouTube embed
     if (!videoId || videoId.startsWith('upload_') || videoId.startsWith('gdrive_')) {
       return;
     }
@@ -281,7 +283,7 @@ export function useVideoPlayer({ result, setActiveClip }: UseVideoPlayerOptions)
         directVideoPlayerRef.current.play().catch(() => { });
       }
     } else {
-      initPlayer(result.video_id, true);
+      initPlayer(result.video_id, true, result.source_type);
     }
   }, [currentTime, initPlayer, result]);
 
@@ -298,7 +300,7 @@ export function useVideoPlayer({ result, setActiveClip }: UseVideoPlayerOptions)
 
     window.onYouTubeIframeAPIReady = () => {
       if (result) {
-        initPlayer(result.video_id);
+        initPlayer(result.video_id, false, result.source_type);
       }
     };
 

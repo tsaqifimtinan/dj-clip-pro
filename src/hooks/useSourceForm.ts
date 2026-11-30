@@ -8,6 +8,7 @@ export function useSourceForm() {
   const [sourceMode, setSourceMode] = useState<'youtube' | 'twitch' | 'gdrive' | 'upload'>('youtube');
   const [uploadedVideoFile, setUploadedVideoFile] = useState<File | null>(null);
   const [coverImageFile, setCoverImageFile] = useState<File | null>(null);   // DJ audio-only background art
+  const [localPath, setLocalPath] = useState('');   // DJ, localhost only: server reads this file in place
   const [uploadedVideoInfo, setUploadedVideoInfo] = useState<{
     videoId: string;
     filename: string;
@@ -106,6 +107,8 @@ export function useSourceForm() {
     setUploadedVideoFile,
     coverImageFile,
     setCoverImageFile,
+    localPath,
+    setLocalPath,
     uploadedVideoInfo,
     setUploadedVideoInfo,
     isUploadingVideo,

@@ -4,7 +4,7 @@ import { HackerApiKeyInput } from '../HackerApiKeyInput';
 import { useLanguage } from '../../locales';
 import { AnalysisModeSwitch, DjOptionsCard } from '../DjOptionsCard';
 import type { AnalysisMode, DjOptions } from '../../types';
-import { isAudioFile } from '../../utils/djOptions';
+import { isAudioFile, isLocalhostApp } from '../../utils/djOptions';
 
 export interface SourceInputTabProps {
   isActive: boolean;
@@ -23,6 +23,8 @@ export interface SourceInputTabProps {
   setUploadedVideoFile: (file: File | null) => void;
   coverImageFile: File | null;
   setCoverImageFile: (file: File | null) => void;
+  localPath: string;
+  setLocalPath: (path: string) => void;
   uploadedVideoInfo: {
     videoId: string;
     filename: string;
@@ -110,6 +112,8 @@ export const SourceInputTab: React.FC<SourceInputTabProps> = ({
   setUploadedVideoFile,
   coverImageFile,
   setCoverImageFile,
+  localPath,
+  setLocalPath,
   uploadedVideoInfo,
   setUploadedVideoInfo,
   isUploadingVideo,
@@ -706,7 +710,7 @@ export const SourceInputTab: React.FC<SourceInputTabProps> = ({
                   }}
                 />
 
-                {!uploadedVideoFile && !uploadedVideoInfo ? (
+                {!uploadedVideoFile && !uploadedVideoInfo ? (<>
                   <div
                     onDragOver={(e) => {
                       e.preventDefault();
@@ -783,7 +787,39 @@ export const SourceInputTab: React.FC<SourceInputTabProps> = ({
                       {t.form.chooseVideoFile}
                     </button>
                   </div>
-                ) : (
+                  {analysisMode === 'dj' && isLocalhostApp() && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      <label htmlFor="dj-local-path" style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                        Local path (this computer only: read in place at full quality, no upload, rendered on the server)
+                      </label>
+                      <div style={{ display: 'flex', gap: '0.75rem' }}>
+                        <input
+                          id="dj-local-path"
+                          type="text"
+                          className="form-input"
+                          value={localPath}
+                          onChange={(e) => setLocalPath(e.target.value)}
+                          placeholder="/Users/you/Music/set.mp3"
+                          spellCheck={false}
+                          autoComplete="off"
+                          disabled={loading}
+                          style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-mono)' }}
+                        />
+                        <button type="submit" className="glowing-btn" disabled={loading || !localPath.trim()} style={{ height: '42px', padding: '0 1.5rem' }}>
+                          {loading ? t.form.processing : t.form.hackClips}
+                        </button>
+                      </div>
+                      {/\.(mp3|wav|flac|m4a)\s*$/i.test(localPath) && (
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                          Cover image (optional; otherwise a gradient from the set title):
+                          <input type="file" accept="image/*" disabled={loading}
+                            onChange={(e) => setCoverImageFile(e.target.files?.[0] ?? null)} />
+                          {coverImageFile && <button type="button" onClick={() => setCoverImageFile(null)} style={{ fontSize: '0.75rem' }}>Remove</button>}
+                        </label>
+                      )}
+                    </div>
+                  )}
+                </>) : (
                   <div style={{
                     display: 'flex',
                     alignItems: 'center',

@@ -3,7 +3,8 @@ import type { AnalysisMode, AnalyzeResponse, DjOptions, ViralClip } from '../typ
 import { isGoogleDriveUrl, extractVideoId } from '../utils/urlUtils';
 import { getStoredCookies } from '../utils/cookieUtils';
 import { extractAudioFromVideoClient } from '../utils/audioExtractor';
-import { normalizeDjOptions } from '../utils/djOptions';
+import { isLocalhostApp, normalizeDjOptions } from '../utils/djOptions';
+import type { SourceType } from '../utils/renderRouting';
 
 interface UseVideoAnalysisOptions {
   t: any;
@@ -12,6 +13,7 @@ interface UseVideoAnalysisOptions {
   gdriveUrl: string;
   twitchUrl: string;
   uploadedVideoFile: File | null;
+  localPath: string;
   uploadedVideoInfo: any;
   setUploadedVideoInfo: (info: any) => void;
   setIsUploadingVideo: (isUploading: boolean) => void;
@@ -38,7 +40,7 @@ interface UseVideoAnalysisOptions {
   setWorkflowTab: (tab: 'source' | 'clips' | 'clipper') => void;
   setResult: (res: AnalyzeResponse | null) => void;
   setActiveClip: (clip: ViralClip | null) => void;
-  initPlayer: (id: string, force?: boolean) => void;
+  initPlayer: (id: string, force?: boolean, sourceType?: SourceType) => void;
   refreshHistory: () => void;
 }
 
@@ -49,6 +51,7 @@ export function useVideoAnalysis({
   gdriveUrl,
   twitchUrl,
   uploadedVideoFile,
+  localPath,
   uploadedVideoInfo,
   setUploadedVideoInfo,
   setIsUploadingVideo,
@@ -154,8 +157,11 @@ export function useVideoAnalysis({
   const handleAnalyze = useCallback(async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
 
+    // DJ "Local path" (localhost only): the server reads the file in place, no browser extraction or upload.
+    const localSourcePath = sourceMode === 'upload' && analysisMode === 'dj' && !uploadedVideoFile && !uploadedVideoInfo
+      && isLocalhostApp() ? localPath.trim() : '';
     if (sourceMode === 'upload') {
-      if (!uploadedVideoFile && !uploadedVideoInfo) {
+      if (!uploadedVideoFile && !uploadedVideoInfo && !localSourcePath) {
         setError(t.errors.chooseVideoFilePrompt);
         return;
       }
@@ -368,7 +374,7 @@ export function useVideoAnalysis({
           }
 
           setTimeout(() => {
-            initPlayer(parsedData.video_id);
+            initPlayer(parsedData.video_id, false, parsedData.source_type);
           }, 100);
 
           return;
@@ -405,7 +411,8 @@ export function useVideoAnalysis({
         headers: { 'Content-Type': 'application/json' },
         signal: abortCtrl.signal,
         body: JSON.stringify(isDj ? {
-          url: targetAnalyzeUrl,
+          url: localSourcePath ? '' : targetAnalyzeUrl,
+          source_path: localSourcePath || undefined,
           mode: 'dj',
           dj,
           cookies: userCookies || undefined,
@@ -428,6 +435,11 @@ export function useVideoAnalysis({
         }),
       });
 
+      if (!response.ok) {   // validation errors (403/422) arrive as JSON before any SSE
+        const err = await response.json().catch(() => ({}));
+        const detail = err.detail ?? err.error;
+        throw new Error(typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : `Analysis failed (HTTP ${response.status})`);
+      }
       if (!response.body) throw new Error('No response stream from server.');
 
       const reader = response.body.getReader();
@@ -552,7 +564,7 @@ export function useVideoAnalysis({
       setLoading(false);
 
       if (resultData.clips?.length > 0) setActiveClip(resultData.clips[0]);
-      setTimeout(() => initPlayer(resultData!.video_id), 100);
+      setTimeout(() => initPlayer(resultData!.video_id, false, resultData!.source_type), 100);
 
       setTimeout(() => {
         const dashboard = document.querySelector('.dashboard-grid');
@@ -620,6 +632,7 @@ export function useVideoAnalysis({
     twitchUrl,
     uploadedVideoFile,
     uploadedVideoInfo,
+    localPath,
     url,
   ]);
 
