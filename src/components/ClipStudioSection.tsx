@@ -397,6 +397,8 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
   transcript = [],
 }) => {
   const { t } = useLanguage();
+  // A <video> source (not the YouTube/Twitch embed). 'local' comes from source_type; the rest is the older heuristic.
+  const isDirectVideo = sourceType === 'local' || Boolean(videoUrl && (videoUrl.endsWith('.mp4') || videoUrl.endsWith('.webm') || videoUrl.endsWith('.mov') || videoUrl.endsWith('.mkv') || videoUrl.includes('/api/video') || videoUrl.startsWith('blob:') || videoId?.startsWith('upload_') || videoId?.startsWith('gdrive_')));
   const isYouTube = !videoId?.startsWith('upload_') && !videoId?.startsWith('gdrive_') && !videoId?.startsWith('twitch_') && sourceType !== 'local' && !videoUrl?.includes('/api/video') && !videoUrl?.includes('twitch.tv');
   const isTwitch = Boolean(videoId?.startsWith('twitch_') || videoUrl?.includes('twitch.tv'));
   const [hasCookies, setHasCookies] = useState<boolean>(() => hasStoredCookies());
@@ -927,7 +929,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
   const initPreviewPlayer = () => {
     if (!videoId && !videoUrl) return;
 
-    const isDirect = Boolean(videoUrl && (videoUrl.endsWith('.mp4') || videoUrl.endsWith('.webm') || videoUrl.endsWith('.mov') || videoUrl.endsWith('.mkv') || videoUrl.includes('/api/video') || videoUrl.startsWith('blob:') || videoId?.startsWith('upload_') || videoId?.startsWith('gdrive_')));
+    const isDirect = isDirectVideo;
     if (isDirect) {
       setPlayerReady(true);
       setCurrentTime(clipStart);
@@ -4699,7 +4701,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
               >
                 {backgroundStyle === 'blurred' && aspectRatio !== '9:16' && aspectRatio !== '16:9_landscape' && (
                   <div className="ambient-blur-backdrop" style={{ overflow: 'hidden' }}>
-                    {videoUrl && (videoUrl.endsWith('.mp4') || videoUrl.endsWith('.webm') || videoUrl.endsWith('.mov') || videoUrl.endsWith('.mkv') || videoUrl.includes('/api/video') || videoUrl.startsWith('blob:') || videoId?.startsWith('upload_') || videoId?.startsWith('gdrive_')) ? (
+                    {isDirectVideo ? (
                       <video
                         ref={ambientVideoRef}
                         src={videoUrl ? encodeURI(videoUrl) : `/api/video/${encodeURIComponent(videoId || '')}`}
@@ -4711,6 +4713,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                             console.warn('Ambient blob video playback error:', e);
                             return;
                           }
+                          if (sourceType === 'local') return;   // never guess another file for a local source
                           const fallback = `/api/video/${encodeURIComponent(videoId || '')}`;
                           if (videoId && vid.src !== fallback && !vid.src.endsWith(fallback)) {
                             vid.src = fallback;
@@ -4782,7 +4785,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                   <div className={`wireframe-content-box aspect-${aspectRatio.replace(':', '').replace('_', '')} ${streamerPreset === 'split_top_cam' ? 'split-mode' : ''}`}>
                     <div className="wireframe-content-inner">
                       {/* HTML5 or YouTube Player slot - ALWAYS STABLY MOUNTED */}
-                      {videoUrl && (videoUrl.endsWith('.mp4') || videoUrl.endsWith('.webm') || videoUrl.endsWith('.mov') || videoUrl.endsWith('.mkv') || videoUrl.includes('/api/video') || videoUrl.startsWith('blob:') || videoId?.startsWith('upload_') || videoId?.startsWith('gdrive_')) ? (
+                      {isDirectVideo ? (
                         <video
                           ref={directVideoRef}
                           src={videoUrl ? encodeURI(videoUrl) : `/api/video/${encodeURIComponent(videoId || '')}`}
@@ -4794,6 +4797,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                               console.warn('Direct blob video playback error:', e);
                               return;
                             }
+                            if (sourceType === 'local') return;   // never guess another file for a local source
                             const fallback = `/api/video/${encodeURIComponent(videoId || '')}`;
                             if (videoId && vid.src !== fallback && !vid.src.endsWith(fallback)) {
                               vid.src = fallback;

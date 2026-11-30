@@ -182,6 +182,8 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
   setWorkflowTab,
 }) => {
   const { t } = useLanguage();
+  // Why the direct player shows nothing (local file no longer registered, or a codec this browser can't decode).
+  const [playerNote, setPlayerNote] = React.useState<string | null>(null);
 
   const toggleTimestampMenu = (target: 'toolbar' | 'overview', e: React.MouseEvent) => {
     e.stopPropagation();
@@ -978,8 +980,17 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                             }}
                             onPlay={() => startTracking()}
                             onPause={() => stopTracking()}
+                            onLoadedData={(e) => setPlayerNote(e.currentTarget.videoWidth === 0 && result.source_width
+                              ? "This browser can't decode this video's codec, so only the audio plays. Renders and downloads are unaffected; Chrome or Safari can show it."
+                              : null)}
                             onError={(e) => {
                               const vid = e.currentTarget;
+                              if (sourceRoute(result).type === 'local') {   // no guessing another URL: say why the server refused
+                                fetch(vid.src, { headers: { Range: 'bytes=0-0' } }).then(r => r.json())
+                                  .then(j => setPlayerNote(String(j.detail || 'The local file could not be loaded.')))
+                                  .catch(() => setPlayerNote('The local file could not be loaded.'));
+                                return;
+                              }
                               const fallback = `/api/video/${encodeURIComponent(result.video_id)}`;
                               if (vid.src !== fallback && !vid.src.endsWith(fallback)) {
                                 console.warn('[Player] Direct video failed, attempting fallback to server stream:', fallback);
@@ -995,6 +1006,12 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                         ) : (
                           <div id="youtube-player-container" style={{ width: '100%', height: '100%', position: 'absolute', top: 0, left: 0 }}>
                             <div id="youtube-player"></div>
+                          </div>
+                        )}
+                        {playerNote && sourceRoute(result).playbackUrl && (
+                          <div role="status" style={{ position: 'absolute', inset: 0, zIndex: 3, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            padding: '1.5rem', textAlign: 'center', color: '#f8fafc', background: 'rgba(0, 0, 0, 0.72)', fontSize: '0.9rem', pointerEvents: 'none' }}>
+                            {playerNote}
                           </div>
                         )}
                         {subtitlesSource === 'manual' && currentSubtitle && (

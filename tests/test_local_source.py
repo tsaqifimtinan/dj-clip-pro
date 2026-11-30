@@ -19,6 +19,14 @@ from backend.routers.render import router as render_router
 from backend.utils.local_source import NOT_LOCAL_MSG, PERMISSION_MSG, validate_source_path
 
 WEIRD = "DJ Set (Live) [B2B] — Café 東京 ñ.wav"   # spaces, parentheses, brackets, non-ASCII
+REAL_REGISTRY_FILE = ls._registry_file
+
+
+@pytest.fixture(autouse=True)
+def _test_registry(tmp_path_factory, monkeypatch):
+    """Tests register their temp files in a throwaway registry, never the user's backend/local_sources.json."""
+    reg = tmp_path_factory.getbasetemp() / "local_sources.json"
+    monkeypatch.setattr(ls, "_registry_file", lambda: reg)
 
 app = FastAPI()
 app.include_router(analyze_router)
@@ -297,6 +305,10 @@ def test_local_source_never_calls_ytdlp(kind, weird_set, weird_video, ytdlp_call
         # face/frame preview: local -> registered file, never a YouTube lookup
         assert c.get("/api/detect-face", params={"video_id": vid, "timestamp": 40, "source_type": "local"}).status_code == 200
         c.get("/api/clip-frame", params={"video_id": vid, "timestamp": 40, "source_type": "local"})
+        # (d) "Download Full Video": the original file as an attachment, straight from disk
+        r = c.get(res["video_url"] + "?download=1", headers={"Range": "bytes=0-9"})
+        assert r.status_code == 206 and r.content == src.read_bytes()[:10]
+        assert "attachment" in r.headers["content-disposition"] and src.name.split(" ")[0] in r.headers["content-disposition"]
         # (b) clip download: sliced in place
         r = c.post("/api/download-raw-clip", json={"video_id": vid, "video_url": "", "source_type": "local",
                                                     "start_time": clip["start_time"], "end_time": clip["end_time"], "title": "t"})
@@ -383,3 +395,57 @@ def test_local_media_route_is_gated(weird_set):
     embed = TestClient(_full_app(), base_url="http://127.0.0.1:27889", client=("127.0.0.1", 1))
     assert embed.get(f"/api/local-media/{vid}", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
     assert embed.get("/api/local-media/local_" + "0" * 16).status_code == 422
+
+
+# --- root cause of the "empty player" report: the registry was deleted by the TEMP_DIR cleanup worker ----------------
+
+def test_registry_lives_outside_every_cleanup_target():
+    from backend.config import EXPORTS_DIR, TEMP_DIR, UPLOADS_DIR
+    from backend.services import system_service
+    reg = REAL_REGISTRY_FILE().resolve()
+    targets = [TEMP_DIR, Path(system_service._base_dir) / "temp", UPLOADS_DIR, EXPORTS_DIR]   # auto-cleanup + Clear Temp
+    assert not any(reg.is_relative_to(t.resolve()) for t in targets), reg
+    assert reg.parent == Path(system_service._base_dir).resolve()
+
+
+def test_registry_survives_the_hourly_cleanup_worker(media: Path, tmp_path: Path, monkeypatch):
+    """Mirror of the real layout (backend/{temp_clips,temp,exports,local_sources.json}), aged 2 h, then the worker runs."""
+    import time
+    import backend.config as cfg
+    from backend.services import system_service
+    backend_dir = tmp_path / "backend"
+    temp, exports = backend_dir / "temp_clips", backend_dir / "exports"
+    for d in (temp / "uploads", exports, backend_dir / "temp"):
+        d.mkdir(parents=True)
+    monkeypatch.setattr(cfg, "TEMP_DIR", temp)
+    monkeypatch.setattr(cfg, "EXPORTS_DIR", exports)
+    monkeypatch.setattr(cfg, "UPLOADS_DIR", temp / "uploads")
+    monkeypatch.setattr(system_service, "_base_dir", str(backend_dir))
+    monkeypatch.setattr(ls, "_registry_file", lambda: backend_dir / "local_sources.json")   # same place as the real one
+
+    vid = ls.register_local_source(validate_source_path(str(media)))
+    stale = temp / "dj_features_old.npz"
+    stale.write_bytes(b"x")
+    two_hours_ago = time.time() - 7200
+    for f in (stale, backend_dir / "local_sources.json"):
+        os.utime(f, (two_hours_ago, two_hours_ago))
+
+    system_service.auto_cleanup_expired_files(max_age_seconds=3600)
+
+    assert not stale.exists()                                   # the worker did run
+    from starlette.requests import Request
+    scope = {"type": "http", "client": ("127.0.0.1", 1), "headers": [(b"host", b"127.0.0.1:27889")], "method": "GET", "path": "/"}
+    assert ls.resolve_local_id(vid, Request(scope)) == Path(os.path.realpath(media))
+
+
+def test_api_video_never_fuzzy_matches_a_local_id(weird_set):
+    from backend.config import EXPORTS_DIR
+    vid = _analyzed(weird_set)["video_id"]
+    decoy = EXPORTS_DIR / f"{vid}_clip_1_2_3_raw.mp4"      # what an earlier clip download leaves behind
+    decoy.write_bytes(b"\0" * 20000)
+    try:
+        c = TestClient(_full_app(), base_url="http://127.0.0.1:27889", client=("127.0.0.1", 50000))
+        assert c.get(f"/api/video/{vid}").status_code == 404           # the bare id: no fuzzy match
+        assert c.get(f"/api/video/{decoy.name}").status_code == 200    # the clip export itself is still served
+    finally:
+        decoy.unlink()

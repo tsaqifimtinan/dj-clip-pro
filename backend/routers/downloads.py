@@ -146,7 +146,7 @@ async def handle_cancel_prepare_source(job_id: str):
 @router.post("/api/download-raw-video")
 async def handle_download_raw_video(req: RawVideoDownloadRequest, background_tasks: BackgroundTasks, http_request: Request):
     if resolve_media_ref(http_request, req.video_id, req.video_url, req.source_type)[1]:
-        raise HTTPException(status_code=422, detail="This file is already on your computer; nothing to download.")
+        raise HTTPException(status_code=422, detail="Local files download directly: GET /api/local-media/<id>?download=1.")
     v_url = req.video_url.strip() if req.video_url else ""
     if req.video_id and (req.video_id.startswith("gdrive_") or req.video_id.startswith("upload_")):
         if not v_url.startswith("/api/video/"):

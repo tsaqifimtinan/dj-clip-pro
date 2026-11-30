@@ -39,6 +39,7 @@ test('local source: id-only request, local playback, server render, no re-select
   assert.equal(r.type, 'local');
   assert.deepEqual(r.request, { video_id: local.video_id, video_url: '', source_type: 'local' });
   assert.equal(r.playbackUrl, '/api/local-media/local_0123456789abcdef');
+  assert.equal(r.fullVideoUrl, '/api/local-media/local_0123456789abcdef?download=1');   // the original file, no job
   assert.equal(r.serverRenderOnly, true);    // no browser render, so no /api/dj/measure-gain upload either
   assert.equal(r.needsLocalFile, false);     // the reload guard never fires: the server owns the file
   assert.ok(!JSON.stringify(r).includes('youtube'));
@@ -56,6 +57,7 @@ test('other sources keep their routes', () => {
   const yt = sourceRoute({ video_id: 'dQw4w9WgXcQ', source_type: 'youtube' }, { url: ' https://youtu.be/dQw4w9WgXcQ ' });
   assert.deepEqual(yt.request, { video_id: 'dQw4w9WgXcQ', video_url: 'https://youtu.be/dQw4w9WgXcQ' });
   assert.equal(yt.playbackUrl, null);
+  assert.equal(yt.fullVideoUrl, null);   // YouTube/uploads keep the server download job
   assert.equal(sourceRoute({ video_id: 'dQw4w9WgXcQ', source_type: 'youtube' }).request.video_url, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
 
   const up = { video_id: 'upload_ab12_set', source_type: 'upload' as const, clips: djClips };

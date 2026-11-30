@@ -330,6 +330,10 @@ def get_video_file(file_name: str, request: Request):
     Streams local video files with HTTP byte ranges support (HTTP 206 Partial Content)
     for smooth seeking, immediate playback start, and previewing without loading the whole file.
     """
+    from backend.utils.local_source import LOCAL_ID_RE
+    if LOCAL_ID_RE.fullmatch(os.path.basename(urllib.parse.unquote(file_name)).strip()):
+        # a bare local id is never fuzzy-matched to another file (e.g. a clip export named after it)
+        raise HTTPException(status_code=404, detail="Local sources play from /api/local-media/<id>.")
     file_path = _find_video_file_on_disk(file_name)
     if not file_path or not file_path.exists() or not _is_safe_path(file_path):
         raise HTTPException(status_code=404, detail="Video file not found")
@@ -416,9 +420,11 @@ def get_video_file(file_name: str, request: Request):
 
 
 @router.get("/api/local-media/{video_id}")
-def get_local_media(video_id: str, request: Request):
-    """Playback of a registered local source (localhost only). Range requests are served by FileResponse."""
-    return FileResponse(resolve_local_id(video_id, request))
+def get_local_media(video_id: str, request: Request, download: bool = False):
+    """A registered local source, localhost only. Playback (Range requests via FileResponse), or with ?download=1 the
+    original file as an attachment ("Download Full Video": the file is already complete on disk)."""
+    path = resolve_local_id(video_id, request)
+    return FileResponse(path, filename=path.name if download else None)
 
 
 @router.post("/api/upload-bgm")

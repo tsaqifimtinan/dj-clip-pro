@@ -34,6 +34,8 @@ export interface SourceRoute {
   type: SourceType;
   /** <video src> for in-app playback; null = YouTube/Twitch embed. */
   playbackUrl: string | null;
+  /** "Download Full Video" served directly (local: the original file); null = the server download job. */
+  fullVideoUrl: string | null;
   /** Source fields for server endpoints (render-batch, download-raw-clip, detect-face, ...). */
   request: { video_id: string; video_url: string; source_type?: 'local' };
   /** The browser has no copy (local: the server reads the file in place), so render and polish on the server. */
@@ -48,7 +50,7 @@ export function sourceRoute(r: RoutableResult, opts: { url?: string; hasLocalFil
   const id = r.video_id;
   const usable = r.video_url && !r.video_url.startsWith('blob:') ? r.video_url : '';
   if (type === 'local') {
-    return { type, playbackUrl: `/api/local-media/${id}`,
+    return { type, playbackUrl: `/api/local-media/${id}`, fullVideoUrl: `/api/local-media/${id}?download=1`,
       request: { video_id: id, video_url: '', source_type: 'local' }, serverRenderOnly: true, needsLocalFile: false };
   }
   const serverFile = type === 'upload' || type === 'gdrive';
@@ -56,6 +58,7 @@ export function sourceRoute(r: RoutableResult, opts: { url?: string; hasLocalFil
   return {
     type,
     playbackUrl: r.video_url || (serverFile ? `/api/video/${id}` : null),
+    fullVideoUrl: null,
     request: { video_id: id, video_url },
     serverRenderOnly: false,
     needsLocalFile: type === 'upload' && Boolean(r.clips?.some(c => c.kind)) && !opts.hasLocalFile,

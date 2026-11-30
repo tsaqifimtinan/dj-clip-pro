@@ -60,6 +60,18 @@ export function useRawDownload({
   const handleDownloadRawVideo = useCallback(async (forceProceed?: boolean | React.MouseEvent) => {
     if (!result || !result.video_id) return;
 
+    const route = sourceRoute(result, { url });
+    if (route.fullVideoUrl) {   // local: the original file is already complete on disk; no download job
+      const a = document.createElement('a');
+      a.href = route.fullVideoUrl;
+      a.download = '';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setToastMessage(`${t.rawDownload.completedToast} (${result.title})`);
+      return;
+    }
+
     if (sourceMode === 'upload' && uploadedVideoFile) {
       triggerBrowserDownload(uploadedVideoFile, uploadedVideoFile.name);
       setToastMessage(`${t.rawDownload.completedToast} (${uploadedVideoFile.name})`);

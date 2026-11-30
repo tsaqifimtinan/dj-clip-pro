@@ -103,16 +103,17 @@ def video_dims(path: Path) -> tuple[Optional[int], Optional[int]]:
 
 
 # --- registry: local_<id> -> validated path. Clients only ever send the id; the server owns the path. ------------
-# ponytail: one JSON file, read-modify-write without a lock; a handful of analyses per session never race. Lives in
-# TEMP_DIR on purpose: "Clear Temp" forgets local sources along with their feature caches.
+# ponytail: one JSON file, read-modify-write without a lock; a handful of analyses per session never race.
+# NOT in TEMP_DIR: the background worker in main.py deletes TEMP_DIR files older than an hour (and Clear Temp wipes
+# it), which silently orphaned every local result in History (player 422 -> empty, clip/full downloads 422).
 
 LOCAL_ID_RE = re.compile(r"local_[0-9a-f]{16}")
 UNKNOWN_LOCAL_MSG = "This local file is no longer registered (temp was cleared?). Analyze it again from its path."
 
 
 def _registry_file() -> Path:
-    from backend.config import TEMP_DIR
-    return TEMP_DIR / "local_sources.json"
+    from backend.config import ROOT_DIR
+    return ROOT_DIR / "backend" / "local_sources.json"   # outside TEMP_DIR/EXPORTS_DIR/uploads: survives cleanup
 
 
 def _registry() -> dict:
