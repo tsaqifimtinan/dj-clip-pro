@@ -205,7 +205,8 @@ export function useRawDownload({
     setToastMessage('Unduhan video lengkap dibatalkan');
   }, [setToastMessage]);
 
-  const handleDownloadRawClip = useCallback(async (clip: ViralClip, e?: React.MouseEvent, forceProceed = false) => {
+  const handleDownloadRawClip = useCallback(async (clip: ViralClip, e?: React.MouseEvent, forceProceed = false, aspectRatio: '16:9' | '9:16' = '16:9') => {
+    const tag = aspectRatio === '9:16' ? '9x16' : 'raw';
     if (e) e.stopPropagation();
     if (!result || !result.video_id) return;
 
@@ -225,18 +226,18 @@ export function useRawDownload({
           videoSourceUrl: rawSourceUrl,
           startTime: clip.start_time,
           endTime: clip.end_time,
-          aspectRatio: '16:9',
+          aspectRatio: aspectRatio === '9:16' ? '9:16' : '16:9_landscape',
           backgroundStyle: 'crop',
           titleText: undefined,
           fileName: `${clip.title}.mp4`,
         });
-        triggerBrowserDownload(blob, `${clip.title} (raw).mp4`);
+        triggerBrowserDownload(blob, `${clip.title} (${tag}).mp4`);
         URL.revokeObjectURL(rawSourceUrl);
         setClipDownloadStates(prev => ({
           ...prev,
           [clipKey]: { status: 'ready' }
         }));
-        setToastMessage(`[OK] ${clip.title} (raw)`);
+        setToastMessage(`[OK] ${clip.title} (${tag})`);
         setTimeout(() => {
           setClipDownloadStates(prev => ({
             ...prev,
@@ -261,7 +262,7 @@ export function useRawDownload({
           actionType: 'download',
           onProceed: () => {
             setCookieWarningState(prev => ({ ...prev, isOpen: false }));
-            handleDownloadRawClip(clip, undefined, true);
+            handleDownloadRawClip(clip, undefined, true, aspectRatio);
           }
         });
         return;
@@ -289,6 +290,7 @@ export function useRawDownload({
           start_time: clip.start_time,
           end_time: clip.end_time,
           title: clip.title,
+          aspect_ratio: aspectRatio,
           cookies: userCookies || undefined,
         })
       });
@@ -329,10 +331,10 @@ export function useRawDownload({
                 ...prev,
                 [clipKey]: { status: 'ready', percent: 100 }
               }));
-              setToastMessage(`✓ ${clip.title} (raw)`);
+              setToastMessage(`✓ ${clip.title} (${tag})`);
               const a = document.createElement("a");
               a.href = statusData.download_url;
-              a.download = statusData.filename || `${clip.title} (raw).mp4`;
+              a.download = statusData.filename || `${clip.title} (${tag}).mp4`;
               document.body.appendChild(a);
               a.click();
               a.remove();

@@ -245,6 +245,7 @@ async def handle_download_raw_clip(req: RawClipDownloadRequest, background_tasks
         req.cookies,
         req.proxy,
         is_local,
+        req.aspect_ratio,
     )
     return {"job_id": job_id, "status": "starting"}
 

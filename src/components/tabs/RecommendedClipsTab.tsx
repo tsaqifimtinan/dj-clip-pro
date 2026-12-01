@@ -89,7 +89,7 @@ export interface RecommendedClipsTabProps {
   handleCopyTimestamp: (clip: ViralClip, e?: React.MouseEvent) => void;
   handleCopyClip: (clip: ViralClip, e?: React.MouseEvent) => void;
   handleCopyText: (text: string, label: string) => void;
-  handleDownloadRawClip: (clip: ViralClip, e?: React.MouseEvent) => void;
+  handleDownloadRawClip: (clip: ViralClip, e?: React.MouseEvent, forceProceed?: boolean, aspectRatio?: '16:9' | '9:16') => void;
   handleCancelRawClipDownload: (jobId: string, clipKey: string) => void;
   handleCopyAllMarkdown: () => void;
   handleExportJSON: () => void;
@@ -1711,15 +1711,33 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                                   const isDl = clipDlState?.status === 'downloading';
                                   const isReady = clipDlState?.status === 'ready';
 
+                                  // ponytail: both ratios share one clipKey state, so one download runs per clip at a time
+                                  if (!isDl && !isReady) return (
+                                    <div style={{ display: 'inline-flex', gap: '0.35rem' }}>
+                                      {(['16:9', '9:16'] as const).map(ratio => (
+                                        <button
+                                          key={ratio}
+                                          type="button"
+                                          className="clip-dl-btn state-idle"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleDownloadRawClip(clip, e, false, ratio);
+                                          }}
+                                          title={t.results.downloadRawClipTooltip}
+                                          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', cursor: 'pointer' }}
+                                        >
+                                          <Download size={13} />
+                                          <span>{t.results.downloadRawClip} {ratio}</span>
+                                        </button>
+                                      ))}
+                                    </div>
+                                  );
+
                                   return (
                                     <button
                                       type="button"
                                       className={`clip-dl-btn ${isReady ? 'state-ready' : isDl ? 'state-downloading' : 'state-idle'}`}
                                       disabled={isDl}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleDownloadRawClip(clip, e);
-                                      }}
                                       title={t.results.downloadRawClipTooltip}
                                       style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', cursor: isDl ? 'wait' : 'pointer' }}
                                     >
@@ -1730,15 +1748,10 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                                           </svg>
                                           <span>{t.results.downloadingRawClip} ({(clipDlState?.percent || 0).toFixed(0)}%)</span>
                                         </>
-                                      ) : isReady ? (
+                                      ) : (
                                         <>
                                           <CheckCircle2 size={13} />
                                           <span>{t.results.downloadedRawClip}</span>
-                                        </>
-                                      ) : (
-                                        <>
-                                          <Download size={13} />
-                                          <span>{t.results.downloadRawClip}</span>
                                         </>
                                       )}
                                     </button>

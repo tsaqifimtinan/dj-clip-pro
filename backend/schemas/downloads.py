@@ -25,6 +25,7 @@ class RawClipDownloadRequest(BaseModel):
     cookies: Optional[str] = None
     proxy: Optional[str] = None
     source_type: Optional[str] = None   # "local": slice the registered file in place
+    aspect_ratio: Optional[str] = None  # "9:16": center-crop to vertical; anything else keeps the source frame
 
 class CookiesSaveRequest(BaseModel):
     cookies: Optional[str] = None
