@@ -2,6 +2,9 @@ import React from 'react';
 import { AlertTriangle, Upload, ExternalLink, X, RefreshCw, Sparkles } from 'lucide-react';
 import { HackerApiKeyInput } from '../HackerApiKeyInput';
 import { useLanguage } from '../../locales';
+import { AnalysisModeSwitch, DjOptionsCard } from '../DjOptionsCard';
+import type { AnalysisMode, DjOptions } from '../../types';
+import { isAudioFile, isLocalhostApp } from '../../utils/djOptions';
 
 export interface SourceInputTabProps {
   isActive: boolean;
@@ -18,6 +21,10 @@ export interface SourceInputTabProps {
   setGdriveUrl: (url: string) => void;
   uploadedVideoFile: File | null;
   setUploadedVideoFile: (file: File | null) => void;
+  coverImageFile: File | null;
+  setCoverImageFile: (file: File | null) => void;
+  localPath: string;
+  setLocalPath: (path: string) => void;
   uploadedVideoInfo: {
     videoId: string;
     filename: string;
@@ -33,6 +40,10 @@ export interface SourceInputTabProps {
   isDragOverVideo: boolean;
   setIsDragOverVideo: (val: boolean) => void;
   videoFileInputRef: React.RefObject<HTMLInputElement | null>;
+  analysisMode: AnalysisMode;
+  setAnalysisMode: (m: AnalysisMode) => void;
+  djOptions: DjOptions;
+  setDjOptions: (o: DjOptions) => void;
   // AI Config
   apiProvider: 'gemini' | 'openrouter';
   setApiProvider: (provider: 'gemini' | 'openrouter') => void;
@@ -99,12 +110,20 @@ export const SourceInputTab: React.FC<SourceInputTabProps> = ({
   setGdriveUrl,
   uploadedVideoFile,
   setUploadedVideoFile,
+  coverImageFile,
+  setCoverImageFile,
+  localPath,
+  setLocalPath,
   uploadedVideoInfo,
   setUploadedVideoInfo,
   isUploadingVideo,
   isDragOverVideo,
   setIsDragOverVideo,
   videoFileInputRef,
+  analysisMode,
+  setAnalysisMode,
+  djOptions,
+  setDjOptions,
   apiProvider,
   setApiProvider,
   apiKey,
@@ -156,6 +175,7 @@ export const SourceInputTab: React.FC<SourceInputTabProps> = ({
         <section className="glass-panel" style={{ display: isActive ? 'flex' : 'none', flexDirection: 'column', gap: '1.5rem' }}>
 
           <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <AnalysisModeSwitch mode={analysisMode} setMode={(m) => { setAnalysisMode(m); setError(null); }} disabled={loading} />
             {/* Source Selector Tabs: YouTube vs Google Drive vs Upload Video File */}
             <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.25rem', flexWrap: 'wrap' }}>
               {/* YouTube Tab */}
@@ -678,7 +698,7 @@ export const SourceInputTab: React.FC<SourceInputTabProps> = ({
                 <input
                   type="file"
                   ref={videoFileInputRef}
-                  accept="video/*,.mp4,.mov,.mkv,.webm,.avi,.m4v"
+                  accept="video/*,.mp4,.mov,.mkv,.webm,.avi,.m4v,audio/*,.mp3,.wav,.flac,.m4a"
                   style={{ display: 'none' }}
                   onChange={(e) => {
                     const file = e.target.files?.[0];
@@ -690,7 +710,7 @@ export const SourceInputTab: React.FC<SourceInputTabProps> = ({
                   }}
                 />
 
-                {!uploadedVideoFile && !uploadedVideoInfo ? (
+                {!uploadedVideoFile && !uploadedVideoInfo ? (<>
                   <div
                     onDragOver={(e) => {
                       e.preventDefault();
@@ -767,7 +787,39 @@ export const SourceInputTab: React.FC<SourceInputTabProps> = ({
                       {t.form.chooseVideoFile}
                     </button>
                   </div>
-                ) : (
+                  {analysisMode === 'dj' && isLocalhostApp() && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      <label htmlFor="dj-local-path" style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                        Local path (this computer only: read in place at full quality, no upload, rendered on the server)
+                      </label>
+                      <div style={{ display: 'flex', gap: '0.75rem' }}>
+                        <input
+                          id="dj-local-path"
+                          type="text"
+                          className="form-input"
+                          value={localPath}
+                          onChange={(e) => setLocalPath(e.target.value)}
+                          placeholder="/Users/you/Music/set.mp3"
+                          spellCheck={false}
+                          autoComplete="off"
+                          disabled={loading}
+                          style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-mono)' }}
+                        />
+                        <button type="submit" className="glowing-btn" disabled={loading || !localPath.trim()} style={{ height: '42px', padding: '0 1.5rem' }}>
+                          {loading ? t.form.processing : t.form.hackClips}
+                        </button>
+                      </div>
+                      {/\.(mp3|wav|flac|m4a)\s*$/i.test(localPath) && (
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                          Cover image (optional; otherwise a gradient from the set title):
+                          <input type="file" accept="image/*" disabled={loading}
+                            onChange={(e) => setCoverImageFile(e.target.files?.[0] ?? null)} />
+                          {coverImageFile && <button type="button" onClick={() => setCoverImageFile(null)} style={{ fontSize: '0.75rem' }}>Remove</button>}
+                        </label>
+                      )}
+                    </div>
+                  )}
+                </>) : (
                   <div style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -816,10 +868,19 @@ export const SourceInputTab: React.FC<SourceInputTabProps> = ({
                             <span> {Math.round(uploadedVideoInfo.duration)}s</span>
                           )}
                           <span>•</span>
-                          <span style={{ color: '#10b981', fontWeight: 600 }}>* Whisper AI Auto-Transcribe</span>
+                          <span style={{ color: '#10b981', fontWeight: 600 }}>{analysisMode === 'dj' ? '* Audio Drop Detection' : '* Whisper AI Auto-Transcribe'}</span>
                         </div>
                       </div>
                     </div>
+
+                    {analysisMode === 'dj' && uploadedVideoFile && isAudioFile(uploadedVideoFile) && (
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                        Cover image (optional; otherwise a gradient from the set title):
+                        <input type="file" accept="image/*" disabled={loading}
+                          onChange={(e) => setCoverImageFile(e.target.files?.[0] ?? null)} />
+                        {coverImageFile && <button type="button" onClick={() => setCoverImageFile(null)} style={{ fontSize: '0.75rem' }}>Remove</button>}
+                      </label>
+                    )}
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                       <button
@@ -879,6 +940,9 @@ export const SourceInputTab: React.FC<SourceInputTabProps> = ({
               </div>
             )}
 
+            {analysisMode === 'dj' ? (
+              <DjOptionsCard options={djOptions} setOptions={setDjOptions} disabled={loading} />
+            ) : (
             <div className="form-settings-grid">
               {/* Card 1: AI Engine Configuration */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', padding: '1.25rem', borderRadius: 0, background: 'rgba(255, 255, 255, 0.02)', border: '1px solid rgba(255, 255, 255, 0.04)' }}>
@@ -1316,7 +1380,9 @@ export const SourceInputTab: React.FC<SourceInputTabProps> = ({
                 </div>
               </div>
             </div>
+            )}
 
+            {analysisMode !== 'dj' && (<>
             {/* Subtitles Source Section */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', borderTop: '1px solid var(--border-color)', paddingTop: '1.25rem', marginTop: '0.5rem' }}>
               <label style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{t.form.subtitlesSource}</label>
@@ -1517,6 +1583,7 @@ export const SourceInputTab: React.FC<SourceInputTabProps> = ({
                 </span>
               )}
             </div>
+            </>)}
           </form>
         </section>
 

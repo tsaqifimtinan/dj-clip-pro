@@ -39,9 +39,17 @@ router = APIRouter(tags=["Render"])
 
 
 @router.post("/api/render-batch")
-async def start_batch_render(request: RenderBatchRequest, background_tasks: BackgroundTasks):
+async def start_batch_render(request: RenderBatchRequest, background_tasks: BackgroundTasks, http_request: Request):
     if not request.clips:
         raise HTTPException(status_code=400, detail="No clips provided for rendering")
+    if request.source_path is not None:
+        raise HTTPException(status_code=422, detail="source_path is not accepted; send source_type='local' and the video_id.")
+    from backend.utils.local_source import resolve_media_ref
+    ref, is_local = resolve_media_ref(http_request, request.video_id, request.video_url, request.source_type)
+    if is_local:
+        request.source_path = ref   # registered + re-validated; process_batch_rendering renders from it
+    else:
+        request.video_url = ref or ""   # raw client filesystem paths are dropped
 
     batch_id = f"batch_{int(time.time())}_{uuid.uuid4().hex[:6]}"
     CANCELLED_BATCH_IDS.discard(batch_id)
@@ -131,6 +139,7 @@ async def cancel_batch_rendering_endpoint(batch_id: str):
 async def retry_batch_rendering(
     batch_id: str,
     background_tasks: BackgroundTasks,
+    http_request: Request,
     body: Optional[RetryBatchRequest] = None
 ):
     if batch_id not in RENDER_BATCHES:
@@ -148,6 +157,9 @@ async def retry_batch_rendering(
             raise HTTPException(status_code=400, detail="Batch is currently rendering. Please wait for the current clip to finish.")
 
     req = BATCH_REQUESTS[batch_id]
+    if req.source_path:   # re-renders a file on this machine: same localhost gate as the original request
+        from backend.utils.local_source import require_local_client
+        require_local_client(http_request)
     if body and body.cookies:
         req.cookies = body.cookies
     indices_to_retry: List[int] = []

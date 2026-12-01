@@ -4,6 +4,11 @@ import { hasStoredCookies, getStoredCookies } from '../utils/cookieUtils';
 import { buildCaptionChunksForClip } from '../services/captionUtils';
 import { renderClipWebCodecs, isWebCodecsGpuSupported } from '../services/webcodecsRenderer';
 import { renderClipClientSide, triggerBrowserDownload } from '../services/clientRenderer';
+import type { AudioPolish } from '../utils/djAudioPolish';
+import { djRenderLayout, isAudioFile } from '../utils/djOptions';
+import { backgroundPng, renderDjBackground } from '../utils/djBackground';
+import { extractVideoClientMetadata } from '../utils/audioExtractor';
+import { resolveUploadRenderer, sourceRoute, type BrowserRenderer } from '../utils/renderRouting';
 import type { RenderSettings, BatchRenderProgress, SourcePrepProgress, AnalyzeResponse } from '../types';
 
 export interface UseBatchRenderProps {
@@ -11,6 +16,7 @@ export interface UseBatchRenderProps {
   url: string;
   sourceMode: 'youtube' | 'twitch' | 'gdrive' | 'upload';
   uploadedVideoFile: File | null;
+  coverImageFile?: File | null;   // DJ audio-only sets: optional background art
   loading: boolean;
   isCurrentVideoYouTube: () => boolean;
   setCookieWarningState: React.Dispatch<React.SetStateAction<{
@@ -25,6 +31,7 @@ export function useBatchRender({
   url,
   sourceMode,
   uploadedVideoFile,
+  coverImageFile,
   loading,
   isCurrentVideoYouTube,
   setCookieWarningState,
@@ -120,9 +127,34 @@ export function useBatchRender({
 
   
 
-  const handleStartBatchRender = async (settings: RenderSettings, forceProceed = false) => {
+  const handleStartBatchRender = async (rawSettings: RenderSettings, forceProceed = false) => {
     if (!result) return;
+    // DJ results (clips carry `kind`) have no speech to caption and no face to track; give them fades + loudness instead.
+    // Applied here so the server path and both browser renderers see the same settings.
+    // Layout is chosen by source orientation, not inherited from the studio prefs (default 9:16 + black).
+    let settings: RenderSettings = rawSettings;
+    // Every routing decision below comes from the result's source_type (sourceRoute), never from the id.
+    const route = sourceRoute(result, { url, hasLocalFile: sourceMode === 'upload' && Boolean(uploadedVideoFile) });
+    const isLocalSource = route.serverRenderOnly;   // local: the server reads the registered file in place
+    const localAudioOnly = route.type === 'local' && !result.source_width;
+    if (result.clips?.some(c => c.kind)) {
+      const dims = isLocalSource
+        ? (localAudioOnly ? { width: 1080, height: 1920 } : { width: result.source_width, height: result.source_height })
+        : sourceMode === 'upload' && uploadedVideoFile
+        ? await extractVideoClientMetadata(uploadedVideoFile).then(m => { URL.revokeObjectURL(m.objectUrl); return m; }).catch(() => null)
+        : null;
+      settings = { ...rawSettings, ...djRenderLayout(dims?.width, dims?.height),
+        subtitlesEnabled: false, captionStyle: 'none', enableFaceTracking: false, audioFadeSec: 0.3, loudnorm: true,
+        // audio-only: the 4c-2 background already carries the clip title
+        ...(localAudioOnly ? { titlePosition: 'none' as const } : {}) };
+    }
     lastRenderSettingsRef.current = settings;
+
+    // A DJ upload's server copy is the 22 kHz mono analysis WAV (no video). After a reload the local File is gone.
+    if (route.needsLocalFile) {
+      alert('Re-select the original file to render this clip');
+      return;
+    }
 
     if (!forceProceed && isCurrentVideoYouTube() && !hasStoredCookies()) {
       const skipped = sessionStorage.getItem('cheatclip_skip_cookie_warning') === 'true';
@@ -141,7 +173,7 @@ export function useBatchRender({
 
     setIsLaunchingRender(true);
 
-    const isClientMode = !isMobileDevice() && (
+    const isClientMode = !isLocalSource && !isMobileDevice() && (
       settings.renderEngine === 'client' ||
       settings.hardwareAccel === 'browser_wasm' ||
       settings.hardwareAccel === 'client_gpu' ||
@@ -514,11 +546,32 @@ export function useBatchRender({
 
           // Step 3: Render in client browser via GPU Hardware Encoder (WebCodecs) or WASM
           let blob: Blob;
-          const useWebCodecsGpu = (settings.hardwareAccel === 'client_gpu' || (!settings.hardwareAccel && isWebCodecsGpuSupported())) && isWebCodecsGpuSupported();
+          const useWebCodecsGpu = (sourceMode === 'upload' && uploadedVideoFile)
+            ? resolveUploadRenderer(settings.hardwareAccel, isWebCodecsGpuSupported()) === 'webcodecs'
+            : (settings.hardwareAccel === 'client_gpu' || (!settings.hardwareAccel && isWebCodecsGpuSupported())) && isWebCodecsGpuSupported();
+          let rendererUsed: BrowserRenderer = useWebCodecsGpu ? 'webcodecs' : 'wasm';
+          // Every renderer gets explicit bounds. Only the YouTube raw-clip download is pre-cut (0..length);
+          // local files and /api/video/<id> (server upload, Drive) are the full source.
+          const isPreTrimmed = !(sourceMode === 'upload' && uploadedVideoFile)
+            && !(result.source_type === 'upload' || result.video_id?.startsWith('upload_') || result.video_id?.startsWith('gdrive_'));
+          const segStart = isPreTrimmed ? 0 : clip.start_time;
+          const segEnd = isPreTrimmed ? clip.end_time - clip.start_time : clip.end_time;
+          // DJ: gain = clip.gain_db (analysis, YouTube/Drive) ?? measured from this clip's audio; fades only on failure.
+          let noLoudness = false;
+          const audioPolish: AudioPolish | undefined = (settings.audioFadeSec || settings.loudnorm) ? {
+            fadeSec: settings.audioFadeSec ?? 0,
+            loudness: Boolean(settings.loudnorm),
+            gainDb: clip.gain_db,
+            onNoLoudness: () => { noLoudness = true; },
+          } : undefined;
+          // Audio-only set: a static background (cover or seeded gradient) with the clip title in the safe zone.
+          const staticBackground = sourceMode === 'upload' && uploadedVideoFile && isAudioFile(uploadedVideoFile)
+            ? await renderDjBackground(clip.title_suggestion || clip.title, result.title, coverImageFile)
+            : undefined;
+          const clipTitle = staticBackground ? undefined : ((clip as any).formatted_title || settings.titleText || (clip.title_suggestion || clip.title));
 
           if (useWebCodecsGpu) {
             try {
-              const isPreTrimmed = !(sourceMode === 'upload' && uploadedVideoFile);
               const clipChunks = buildCaptionChunksForClip(
                 result.transcript,
                 clip.start_time,
@@ -528,12 +581,12 @@ export function useBatchRender({
 
               blob = await renderClipWebCodecs({
                 videoSourceUrl: rawSourceUrl,
-                startTime: isPreTrimmed ? 0 : clip.start_time,
-                endTime: isPreTrimmed ? undefined : clip.end_time,
+                startTime: segStart,
+                endTime: segEnd,
                 clipTimeOffset: isPreTrimmed ? clip.start_time : 0,
                 aspectRatio: settings.aspectRatio as any,
                 backgroundStyle: settings.backgroundStyle as any,
-                titleText: (clip as any).formatted_title || settings.titleText || (clip.title_suggestion || clip.title),
+                titleText: clipTitle,
                 titleYPercent: settings.titleYPercent,
                 titleFont: settings.titleFont,
                 titleDuration: settings.titleDuration,
@@ -561,6 +614,8 @@ export function useBatchRender({
                 watermarkX: settings.watermarkX,
                 watermarkY: settings.watermarkY,
                 fileName: `${filename}.mp4`,
+                audioPolish,
+                staticBackground,
                 onProgress: (pct, stage, meta) => {
                   const subPct = Math.max(1, Math.min(100, Math.round(pct)));
                   // Step 3 maps 25% -> 95% of overall clip progress
@@ -588,19 +643,26 @@ export function useBatchRender({
               });
             } catch (gpuErr) {
               console.warn('[Client GPU] WebCodecs hardware render failed, fallback to WASM engine:', gpuErr);
+              rendererUsed = 'wasm';
               // Graceful fallback to WASM engine
               blob = await renderClipClientSide({
                 videoSourceUrl: rawSourceUrl,
-                startTime: (sourceMode === 'upload' && uploadedVideoFile) ? clip.start_time : undefined,
-                endTime: (sourceMode === 'upload' && uploadedVideoFile) ? clip.end_time : undefined,
+                startTime: segStart,
+                endTime: segEnd,
                 aspectRatio: settings.aspectRatio as any,
                 backgroundStyle: settings.backgroundStyle as any,
                 streamerPreset: settings.streamerPreset,
                 facecamPosition: settings.facecamPosition || 'auto',
                 faceBox: settings.faceBox,
                 cropXPercent: settings.cropXPercent,
-                titleText: (clip as any).formatted_title || settings.titleText || (clip.title_suggestion || clip.title),
+                titleText: clipTitle,
+                titleYPercent: settings.titleYPercent,
+                titleFont: settings.titleFont,
+                titleFontSizePx: settings.titleFontSizePx,
+                titleDuration: settings.titleDuration,
                 fileName: `${filename}.mp4`,
+                audioPolish,
+                staticBackground,
                 onProgress: (pct, stage) => {
                   const subPct = Math.max(1, Math.min(100, Math.round(pct)));
                   const clipOverallPct = Math.min(95, Math.round(25 + (subPct / 100) * 70));
@@ -628,16 +690,22 @@ export function useBatchRender({
           } else {
             blob = await renderClipClientSide({
               videoSourceUrl: rawSourceUrl,
-              startTime: (sourceMode === 'upload' && uploadedVideoFile) ? clip.start_time : undefined,
-              endTime: (sourceMode === 'upload' && uploadedVideoFile) ? clip.end_time : undefined,
+              startTime: segStart,
+              endTime: segEnd,
               aspectRatio: settings.aspectRatio as any,
               backgroundStyle: settings.backgroundStyle as any,
               streamerPreset: settings.streamerPreset,
               facecamPosition: settings.facecamPosition || 'auto',
               faceBox: settings.faceBox,
               cropXPercent: settings.cropXPercent,
-              titleText: (clip as any).formatted_title || settings.titleText || (clip.title_suggestion || clip.title),
+              titleText: clipTitle,
+              titleYPercent: settings.titleYPercent,
+              titleFont: settings.titleFont,
+              titleFontSizePx: settings.titleFontSizePx,
+              titleDuration: settings.titleDuration,
               fileName: `${filename}.mp4`,
+              audioPolish,
+              staticBackground,
               onProgress: (pct, stage) => {
                 const subPct = Math.max(1, Math.min(100, Math.round(pct)));
                 const clipOverallPct = Math.min(95, Math.round(25 + (subPct / 100) * 70));
@@ -699,7 +767,9 @@ export function useBatchRender({
                 step_name: 'Selesai',
                 step_progress: 100,
                 step_detail: 'Klip berhasil dirender & disimpan!',
-                download_url: downloadBlobUrl
+                download_url: downloadBlobUrl,
+                renderer: rendererUsed,
+                no_loudness: noLoudness || undefined,
               } : c)
             };
           });
@@ -750,17 +820,23 @@ export function useBatchRender({
 
     try {
       const userCookies = getStoredCookies();
+      // Audio-only local set: the same 4c-2 background the browser renderers draw, uploaded once per clip as a PNG.
+      const serverClips = localAudioOnly
+        ? await Promise.all(settings.selectedClips.map(async c => {
+            const png = await backgroundPng(await renderDjBackground(c.title_suggestion || c.title, result.title, coverImageFile));
+            const fd = new FormData();
+            fd.append('file', new Blob([png as BlobPart], { type: 'image/png' }), 'dj_bg.png');
+            const up = await fetch('/api/upload-watermark', { method: 'POST', body: fd });
+            if (!up.ok) throw new Error('Could not upload the DJ background image');
+            return { ...c, background_image: (await up.json()).file_path as string };
+          }))
+        : settings.selectedClips;
       const resp = await fetch('/api/render-batch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          video_url: (result.video_url && !result.video_url.startsWith('blob:'))
-            ? result.video_url
-            : (result.video_id?.startsWith('upload_') || result.video_id?.startsWith('gdrive_'))
-              ? `/api/video/${result.video_id}`
-              : url || `https://www.youtube.com/watch?v=${result.video_id}`,
-          video_id: result.video_id,
-          clips: settings.selectedClips,
+          ...route.request,   // local: { video_id, source_type: 'local' }; the server resolves the file
+          clips: serverClips,
           cookies: userCookies || undefined,
           settings: {
             aspect_ratio: settings.aspectRatio,
@@ -817,6 +893,8 @@ export function useBatchRender({
             // Multi-Segment Merged Highlight Video
             render_mode: settings.renderMode || 'separate',
             compilation_title: settings.compilationTitle || null,
+            audio_fade_sec: settings.audioFadeSec ?? 0,
+            loudnorm: settings.loudnorm ?? false,
           },
           transcript: result.transcript,
         }),

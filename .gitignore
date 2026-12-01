@@ -154,3 +154,6 @@ $RECYCLE.BIN/
 *.key
 *.p12
 *.pfx
+
+# Local "Use file path" registry (local_<id> -> path on this machine)
+backend/local_sources.json

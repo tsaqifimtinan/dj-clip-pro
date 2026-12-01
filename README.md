@@ -94,6 +94,8 @@ npm run dev
 * **Backend API:** [`http://localhost:27889`](http://localhost:27889)
 * **API Documentation:** [`http://localhost:27889/docs`](http://localhost:27889/docs)
 
+**Browser end-to-end checks (optional, not part of `npm test`):** with `npm run dev` running, `npm run e2e:parity -- <out dir> <set.mp4>` renders one DJ clip with WebCodecs (installed Google Chrome), WASM (Playwright Chromium, `npx playwright install chromium`) and the server, then prints loudness for each. The other drivers in `scripts/e2e/` (upload-to-render, layout screenshots, WASM duration) print their usage when run without arguments.
+
 ---
 
 ## 🔄 Updating to the Latest Version

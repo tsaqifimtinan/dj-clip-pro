@@ -391,13 +391,16 @@ async def run_raw_clip_download_job(
     end_time: float,
     title: str,
     cookies_content: Optional[str] = None,
-    proxy: Optional[str] = None
+    proxy: Optional[str] = None,
+    is_local: bool = False,
+    aspect_ratio: Optional[str] = None,
 ):
     clean_title = re.sub(r'[\\/*?:"<>|]', "", (title or "clip").strip())
     if not clean_title:
         clean_title = f"clip_{int(start_time)}_{int(end_time)}"
     v_url = v_url or canonical_video_url(video_id)
-    download_title = f"{clean_title} (raw)"
+    vertical = aspect_ratio == "9:16"
+    download_title = f"{clean_title} ({'9x16' if vertical else 'raw'})"
     safe_id = re.sub(r'[^a-zA-Z0-9_-]', '_', video_id or "clip")
     seg_filename = f"{safe_id}_clip_{int(start_time)}_{int(end_time)}_{int(time.time())}_raw.mp4"
     out_path = EXPORTS_DIR / seg_filename
@@ -410,8 +413,8 @@ async def run_raw_clip_download_job(
         raw_clip_download_jobs[job_id]["step_name"] = "Potong Klip"
         raw_clip_download_jobs[job_id]["stage"] = "Memeriksa video master lokal..."
 
-        # Check master source video first
-        source_video = find_master_source_video(video_id, v_url)
+        # Local source: v_url is the router-resolved registered path; no master lookup or filename matching
+        source_video = Path(v_url) if is_local else find_master_source_video(video_id, v_url)
 
         # Fallback to local file candidate scan if find_master_source_video didn't match
         if not source_video:
@@ -613,6 +616,29 @@ async def run_raw_clip_download_job(
 
         if raw_clip_download_jobs[job_id].get("status") == "cancelled":
             return
+
+        if success and vertical:
+            # ponytail: center crop, no face tracking; reuse the render pipeline if DJs drift off-center
+            raw_clip_download_jobs[job_id]["stage"] = "Cropping to 9:16..."
+            raw_clip_download_jobs[job_id]["progress_percent"] = 95.0
+            vert_path = out_path.with_name(out_path.stem + "_9x16.mp4")
+            vf = "crop='min(iw,ih*9/16)':'min(ih,iw*16/9)',scale=1080:1920:flags=lanczos,setsar=1"
+            crop_timeout = max(60, int(duration_sec * 3) + 30)
+            success = False
+            for venc in (ACTIVE_ENCODER_ARGS, ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18"]):
+                try:
+                    await asyncio.to_thread(subprocess.run, [
+                        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                        "-i", str(out_path), "-vf", vf, *venc,
+                        "-c:a", "copy", "-movflags", "+faststart", str(vert_path),
+                    ], check=True, timeout=crop_timeout)
+                    if is_valid_mp4(vert_path):
+                        success = True
+                        break
+                except Exception as crop_err:
+                    logger.warning(f"9:16 crop failed with {venc[:2]} ({crop_err})")
+            out_path.unlink(missing_ok=True)
+            out_path, seg_filename = vert_path, vert_path.name
 
         if success and out_path.exists() and is_valid_mp4(out_path):
             raw_clip_download_jobs[job_id]["status"] = "ready"

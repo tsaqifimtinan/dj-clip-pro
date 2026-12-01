@@ -21,6 +21,7 @@ import {
 import { HeatmapTimeline } from '../HeatmapTimeline';
 import { useLanguage } from '../../locales';
 import type { HistoryEntry, AnalyzeResponse, ViralClip } from '../../types';
+import { sourceRoute } from '../../utils/renderRouting';
 import { formatSeconds, extractHashtagsAndText } from '../../utils/formatUtils';
 
 export interface RecommendedClipsTabProps {
@@ -88,7 +89,7 @@ export interface RecommendedClipsTabProps {
   handleCopyTimestamp: (clip: ViralClip, e?: React.MouseEvent) => void;
   handleCopyClip: (clip: ViralClip, e?: React.MouseEvent) => void;
   handleCopyText: (text: string, label: string) => void;
-  handleDownloadRawClip: (clip: ViralClip, e?: React.MouseEvent) => void;
+  handleDownloadRawClip: (clip: ViralClip, e?: React.MouseEvent, forceProceed?: boolean, aspectRatio?: '16:9' | '9:16') => void;
   handleCancelRawClipDownload: (jobId: string, clipKey: string) => void;
   handleCopyAllMarkdown: () => void;
   handleExportJSON: () => void;
@@ -181,6 +182,8 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
   setWorkflowTab,
 }) => {
   const { t } = useLanguage();
+  // Why the direct player shows nothing (local file no longer registered, or a codec this browser can't decode).
+  const [playerNote, setPlayerNote] = React.useState<string | null>(null);
 
   const toggleTimestampMenu = (target: 'toolbar' | 'overview', e: React.MouseEvent) => {
     e.stopPropagation();
@@ -953,11 +956,11 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                       <h2 style={{ fontSize: '1.25rem', lineHeight: 1.3 }}>{result.title}</h2>
 
                       <div className="video-wrapper" style={{ position: 'relative' }}>
-                        {(result.video_url || result.source_type === 'upload' || result.source_type === 'gdrive' || result.video_id?.startsWith('upload_') || result.video_id?.startsWith('gdrive_')) ? (
+                        {sourceRoute(result).playbackUrl ? (
                           <video
                             key={`direct-player-${result.video_id}`}
                             ref={directVideoPlayerRef}
-                            src={result.video_url ? encodeURI(result.video_url) : `/api/video/${encodeURIComponent(result.video_id)}`}
+                            src={encodeURI(sourceRoute(result).playbackUrl!)}
                             controls
                             playsInline
                             preload="auto"
@@ -977,8 +980,17 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                             }}
                             onPlay={() => startTracking()}
                             onPause={() => stopTracking()}
+                            onLoadedData={(e) => setPlayerNote(e.currentTarget.videoWidth === 0 && result.source_width
+                              ? "This browser can't decode this video's codec, so only the audio plays. Renders and downloads are unaffected; Chrome or Safari can show it."
+                              : null)}
                             onError={(e) => {
                               const vid = e.currentTarget;
+                              if (sourceRoute(result).type === 'local') {   // no guessing another URL: say why the server refused
+                                fetch(vid.src, { headers: { Range: 'bytes=0-0' } }).then(r => r.json())
+                                  .then(j => setPlayerNote(String(j.detail || 'The local file could not be loaded.')))
+                                  .catch(() => setPlayerNote('The local file could not be loaded.'));
+                                return;
+                              }
                               const fallback = `/api/video/${encodeURIComponent(result.video_id)}`;
                               if (vid.src !== fallback && !vid.src.endsWith(fallback)) {
                                 console.warn('[Player] Direct video failed, attempting fallback to server stream:', fallback);
@@ -994,6 +1006,12 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                         ) : (
                           <div id="youtube-player-container" style={{ width: '100%', height: '100%', position: 'absolute', top: 0, left: 0 }}>
                             <div id="youtube-player"></div>
+                          </div>
+                        )}
+                        {playerNote && sourceRoute(result).playbackUrl && (
+                          <div role="status" style={{ position: 'absolute', inset: 0, zIndex: 3, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            padding: '1.5rem', textAlign: 'center', color: '#f8fafc', background: 'rgba(0, 0, 0, 0.72)', fontSize: '0.9rem', pointerEvents: 'none' }}>
+                            {playerNote}
                           </div>
                         )}
                         {subtitlesSource === 'manual' && currentSubtitle && (
@@ -1555,9 +1573,20 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                                   </div>
                                 </div>
                                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.35rem' }}>
-                                  <div className={`score-badge ${clip.virality_score >= 85 ? 'score-high' : clip.virality_score >= 70 ? 'score-medium' : 'score-low'}`}>
-                                    <span>{t.results.viralityBadge(clip.virality_score)}</span>
-                                  </div>
+                                  {clip.kind ? (
+                                    // DJ mode: detector score, set tempo and moment type instead of "virality"
+                                    <div className="dj-clip-badges" style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                                      <div className={`score-badge ${clip.virality_score >= 85 ? 'score-high' : clip.virality_score >= 70 ? 'score-medium' : 'score-low'}`}>
+                                        <span>Score {clip.virality_score}</span>
+                                      </div>
+                                      {clip.bpm != null && <div className="score-badge score-low"><span>{Math.round(clip.bpm)} BPM</span></div>}
+                                      <div className="score-badge score-medium"><span>{clip.kind.toUpperCase()}</span></div>
+                                    </div>
+                                  ) : (
+                                    <div className={`score-badge ${clip.virality_score >= 85 ? 'score-high' : clip.virality_score >= 70 ? 'score-medium' : 'score-low'}`}>
+                                      <span>{t.results.viralityBadge(clip.virality_score)}</span>
+                                    </div>
+                                  )}
                                   {!!markedClips[`${clip.start_time}_${clip.end_time}`] && (
                                     <div style={{
                                       display: 'flex',
@@ -1682,15 +1711,33 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                                   const isDl = clipDlState?.status === 'downloading';
                                   const isReady = clipDlState?.status === 'ready';
 
+                                  // ponytail: both ratios share one clipKey state, so one download runs per clip at a time
+                                  if (!isDl && !isReady) return (
+                                    <div style={{ display: 'inline-flex', gap: '0.35rem' }}>
+                                      {(['16:9', '9:16'] as const).map(ratio => (
+                                        <button
+                                          key={ratio}
+                                          type="button"
+                                          className="clip-dl-btn state-idle"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleDownloadRawClip(clip, e, false, ratio);
+                                          }}
+                                          title={t.results.downloadRawClipTooltip}
+                                          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', cursor: 'pointer' }}
+                                        >
+                                          <Download size={13} />
+                                          <span>{t.results.downloadRawClip} {ratio}</span>
+                                        </button>
+                                      ))}
+                                    </div>
+                                  );
+
                                   return (
                                     <button
                                       type="button"
                                       className={`clip-dl-btn ${isReady ? 'state-ready' : isDl ? 'state-downloading' : 'state-idle'}`}
                                       disabled={isDl}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleDownloadRawClip(clip, e);
-                                      }}
                                       title={t.results.downloadRawClipTooltip}
                                       style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', cursor: isDl ? 'wait' : 'pointer' }}
                                     >
@@ -1701,15 +1748,10 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                                           </svg>
                                           <span>{t.results.downloadingRawClip} ({(clipDlState?.percent || 0).toFixed(0)}%)</span>
                                         </>
-                                      ) : isReady ? (
+                                      ) : (
                                         <>
                                           <CheckCircle2 size={13} />
                                           <span>{t.results.downloadedRawClip}</span>
-                                        </>
-                                      ) : (
-                                        <>
-                                          <Download size={13} />
-                                          <span>{t.results.downloadRawClip}</span>
                                         </>
                                       )}
                                     </button>

@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import type { AnalyzeResponse, HistoryEntry, ViralClip } from '../types';
+import type { SourceType } from '../utils/renderRouting';
 import { formatSeconds, formatRelativeTime } from '../utils/formatUtils';
 
 interface UseHistoryOptions {
@@ -19,7 +20,7 @@ interface UseHistoryOptions {
   setCustomRangeStart: (s: string) => void;
   setCustomRangeEnd: (s: string) => void;
   destroyPlayer: () => void;
-  initPlayer: (id: string, force?: boolean) => void;
+  initPlayer: (id: string, force?: boolean, sourceType?: SourceType) => void;
   setLoading: (l: boolean) => void;
   setError: (err: string | null) => void;
   setResult: (res: AnalyzeResponse | null) => void;
@@ -94,7 +95,7 @@ export function useHistory({
           const key_quotes = (data.clips || []).flatMap((c: any) => c.key_quotes || []).filter(Boolean);
 
           const isGDrive = data.source_type === 'gdrive' || video_id.startsWith('gdrive_');
-          const isUpload = data.source_type === 'upload' || video_id.startsWith('upload_');
+          const isUpload = data.source_type === 'upload' || data.source_type === 'local' || video_id.startsWith('upload_');
           const isTwitch = data.source_type === 'twitch' || video_id.startsWith('twitch_');
           const sourceType: 'youtube' | 'upload' | 'gdrive' | 'twitch' = isTwitch
             ? 'twitch'
@@ -163,7 +164,13 @@ export function useHistory({
         const isUpload = data.source_type === 'upload' || entry.source_type === 'upload' || entry.video_id.startsWith('upload_');
         const isTwitch = data.source_type === 'twitch' || entry.source_type === 'twitch' || entry.video_id.startsWith('twitch_');
 
-        if (isTwitch) {
+        if (data.source_type === 'local') {   // server renders the registered file by id; nothing to re-select
+          setSourceMode('upload');
+          setUrl('');
+          setGdriveUrl('');
+          setUploadedVideoInfo(null);
+          setUploadedVideoFile(null);
+        } else if (isTwitch) {
           setSourceMode('twitch');
           setUrl(entry.url);
           setTwitchUrl(entry.url);
@@ -275,7 +282,7 @@ export function useHistory({
             setLoading(false);
             setShowHistory(false);
             if (data.clips?.length > 0) setActiveClip(data.clips[0]);
-            setTimeout(() => initPlayer(data.video_id, true), 150);
+            setTimeout(() => initPlayer(data.video_id, true, data.source_type), 150);
           }, 500);
         }, 600);
       } catch (_) {

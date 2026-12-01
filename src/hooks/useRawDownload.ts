@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import type { AnalyzeResponse, ViralClip } from '../types';
 import { getStoredCookies, hasStoredCookies } from '../utils/cookieUtils';
 import { renderClipClientSide, triggerBrowserDownload } from '../services/clientRenderer';
+import { sourceRoute } from '../utils/renderRouting';
 
 interface UseRawDownloadOptions {
   result: AnalyzeResponse | null;
@@ -59,6 +60,18 @@ export function useRawDownload({
   const handleDownloadRawVideo = useCallback(async (forceProceed?: boolean | React.MouseEvent) => {
     if (!result || !result.video_id) return;
 
+    const route = sourceRoute(result, { url });
+    if (route.fullVideoUrl) {   // local: the original file is already complete on disk; no download job
+      const a = document.createElement('a');
+      a.href = route.fullVideoUrl;
+      a.download = '';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setToastMessage(`${t.rawDownload.completedToast} (${result.title})`);
+      return;
+    }
+
     if (sourceMode === 'upload' && uploadedVideoFile) {
       triggerBrowserDownload(uploadedVideoFile, uploadedVideoFile.name);
       setToastMessage(`${t.rawDownload.completedToast} (${uploadedVideoFile.name})`);
@@ -82,11 +95,7 @@ export function useRawDownload({
       }
     }
 
-    const targetUrl = (result.video_url && !result.video_url.startsWith('blob:'))
-      ? result.video_url
-      : (result.video_id?.startsWith('gdrive_') || result.video_id?.startsWith('upload_'))
-        ? `/api/video/${result.video_id}`
-        : (url.trim() ? url.trim() : `https://www.youtube.com/watch?v=${result.video_id}`);
+    const source = sourceRoute(result, { url });   // source_type decides; a local file is named by id only
     setIsDownloadingRaw(true);
     setRawDownloadProgress({
       jobId: '',
@@ -105,8 +114,7 @@ export function useRawDownload({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          video_url: targetUrl,
-          video_id: result.video_id,
+          ...source.request,
           title: result.title,
           cookies: userCookies || undefined,
         })
@@ -197,7 +205,8 @@ export function useRawDownload({
     setToastMessage('Unduhan video lengkap dibatalkan');
   }, [setToastMessage]);
 
-  const handleDownloadRawClip = useCallback(async (clip: ViralClip, e?: React.MouseEvent, forceProceed = false) => {
+  const handleDownloadRawClip = useCallback(async (clip: ViralClip, e?: React.MouseEvent, forceProceed = false, aspectRatio: '16:9' | '9:16' = '16:9') => {
+    const tag = aspectRatio === '9:16' ? '9x16' : 'raw';
     if (e) e.stopPropagation();
     if (!result || !result.video_id) return;
 
@@ -217,18 +226,18 @@ export function useRawDownload({
           videoSourceUrl: rawSourceUrl,
           startTime: clip.start_time,
           endTime: clip.end_time,
-          aspectRatio: '16:9',
+          aspectRatio: aspectRatio === '9:16' ? '9:16' : '16:9_landscape',
           backgroundStyle: 'crop',
           titleText: undefined,
           fileName: `${clip.title}.mp4`,
         });
-        triggerBrowserDownload(blob, `${clip.title} (raw).mp4`);
+        triggerBrowserDownload(blob, `${clip.title} (${tag}).mp4`);
         URL.revokeObjectURL(rawSourceUrl);
         setClipDownloadStates(prev => ({
           ...prev,
           [clipKey]: { status: 'ready' }
         }));
-        setToastMessage(`[OK] ${clip.title} (raw)`);
+        setToastMessage(`[OK] ${clip.title} (${tag})`);
         setTimeout(() => {
           setClipDownloadStates(prev => ({
             ...prev,
@@ -253,7 +262,7 @@ export function useRawDownload({
           actionType: 'download',
           onProceed: () => {
             setCookieWarningState(prev => ({ ...prev, isOpen: false }));
-            handleDownloadRawClip(clip, undefined, true);
+            handleDownloadRawClip(clip, undefined, true, aspectRatio);
           }
         });
         return;
@@ -269,11 +278,7 @@ export function useRawDownload({
     }));
     setToastMessage(`${t.results.downloadingRawClip} "${clip.title}"`);
 
-    const targetUrl = (result.video_url && !result.video_url.startsWith('blob:'))
-      ? result.video_url
-      : (result.video_id?.startsWith('gdrive_') || result.video_id?.startsWith('upload_'))
-        ? `/api/video/${result.video_id}`
-        : (url.trim() ? url.trim() : `https://www.youtube.com/watch?v=${result.video_id}`);
+    const source = sourceRoute(result, { url });   // source_type decides; a local file is named by id only
 
     try {
       const userCookies = getStoredCookies();
@@ -281,11 +286,11 @@ export function useRawDownload({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          video_url: targetUrl,
-          video_id: result.video_id,
+          ...source.request,
           start_time: clip.start_time,
           end_time: clip.end_time,
           title: clip.title,
+          aspect_ratio: aspectRatio,
           cookies: userCookies || undefined,
         })
       });
@@ -326,10 +331,10 @@ export function useRawDownload({
                 ...prev,
                 [clipKey]: { status: 'ready', percent: 100 }
               }));
-              setToastMessage(`✓ ${clip.title} (raw)`);
+              setToastMessage(`✓ ${clip.title} (${tag})`);
               const a = document.createElement("a");
               a.href = statusData.download_url;
-              a.download = statusData.filename || `${clip.title} (raw).mp4`;
+              a.download = statusData.filename || `${clip.title} (${tag}).mp4`;
               document.body.appendChild(a);
               a.click();
               a.remove();

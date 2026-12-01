@@ -65,6 +65,7 @@ export const ClipTrimmerModal: React.FC<ClipTrimmerModalProps> = ({
   const isDirectVideo = Boolean(
     sourceType === 'gdrive' ||
     sourceType === 'upload' ||
+    sourceType === 'local' ||
     videoId?.startsWith('gdrive_') ||
     videoId?.startsWith('upload_') ||
     videoUrl?.startsWith('/api/video/') ||
@@ -817,7 +818,7 @@ export const ClipTrimmerModal: React.FC<ClipTrimmerModalProps> = ({
                     preload="auto"
                     onError={(e) => {
                       const vid = e.currentTarget;
-                      if (videoUrl?.startsWith('blob:')) return;
+                      if (videoUrl?.startsWith('blob:') || sourceType === 'local') return;   // local: no guessed fallback
                       const fallback = `/api/video/${encodeURIComponent(videoId)}`;
                       if (vid.src !== fallback && !vid.src.endsWith(fallback)) {
                         vid.src = fallback;

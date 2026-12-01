@@ -3,6 +3,8 @@ import { CAPTION_STYLE_CONFIG, applyLetterCase, getFontWeightForFamily, getFontF
 import type { CaptionChunk } from './captionUtils';
 import type { CaptionStyle, SubtitlePositionMode } from '../types';
 import { detectFaceClientSide } from '../utils/clientFaceDetector';
+import { pcmToWav } from '../utils/audioExtractor';
+import { applyPolish, resolveGain, type AudioPolish } from '../utils/djAudioPolish';
 
 export interface WebCodecsRenderOptions {
   videoSourceUrl: string;
@@ -42,6 +44,10 @@ export interface WebCodecsRenderOptions {
   watermarkOpacity?: number;
   watermarkX?: number;
   watermarkY?: number;
+  // DJ audio polish (gain + fades), applied to the clip PCM before encoding
+  audioPolish?: AudioPolish;
+  // Audio-only DJ sets: drawn every frame instead of video (title included)
+  staticBackground?: OffscreenCanvas | HTMLCanvasElement;
   // General
   fileName?: string;
   onProgress?: (percent: number, stage: string, meta?: { frameIndex?: number; totalFrames?: number; fps?: number; etaSec?: number }) => void;
@@ -150,11 +156,16 @@ export function cleanGpuName(raw: string): string {
   return clean || 'Hardware GPU';
 }
 
+/** CSS font shorthand for the title, for document.fonts.load before any drawing. */
+export function titleFontSpec(titleFont: string, sizePx: number): string {
+  return `${getFontWeightForFamily(titleFont)} ${sizePx}px ${getFontFamilyWithFallback(titleFont)}`;
+}
+
 /**
- * Draws the title overlay onto the canvas frame.
+ * Draws the title overlay onto the canvas frame. Also used by the WASM renderer (rendered once to title.png).
  */
-function drawTitleOnCanvas(
-  ctx: CanvasRenderingContext2D,
+export function drawTitleOnCanvas(
+  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
   titleText: string | undefined,
   canvasWidth: number,
   canvasHeight: number,
@@ -427,6 +438,55 @@ async function normalizeAudioBuffer(
 }
 
 /**
+ * AAC encoder delay (priming samples) for this config: encode one click, decode it, see where it lands.
+ * Encoders differ (Chrome on macOS / AudioToolbox: 2112) and mp4-muxer writes no edit list, so the renderer
+ * trims the priming itself. 0 if it can't be measured (old behaviour: audio late by the priming).
+ */
+async function measureAacDelay(config: { codec: string; sampleRate: number; numberOfChannels: number; bitrate: number }): Promise<number> {
+  const W = window as any;
+  try {
+    const chunks: any[] = [];
+    let decoderConfig: any = null;
+    const enc = new W.AudioEncoder({
+      output: (c: any, m: any) => { chunks.push(c); if (m?.decoderConfig) decoderConfig = m.decoderConfig; },
+      error: () => {},
+    });
+    enc.configure(config);
+    const n = 8192, at = 4096, ch = config.numberOfChannels;
+    const data = new Float32Array(n * ch);
+    for (let c = 0; c < ch; c++) data[c * n + at] = 0.9;
+    const frame = new W.AudioData({ format: 'f32-planar', sampleRate: config.sampleRate, numberOfFrames: n, numberOfChannels: ch, timestamp: 0, data });
+    enc.encode(frame);
+    frame.close();
+    await enc.flush();
+    enc.close();
+
+    const out: number[] = [];
+    const dec = new W.AudioDecoder({
+      output: (a: any) => {
+        const x = new Float32Array(a.numberOfFrames);
+        a.copyTo(x, { planeIndex: 0, format: 'f32-planar' });
+        out.push(...x);
+        a.close();
+      },
+      error: () => {},
+    });
+    dec.configure(decoderConfig);
+    for (const c of chunks) dec.decode(c);
+    await dec.flush();
+    dec.close();
+
+    let peak = 0;
+    for (let i = 1; i < out.length; i++) if (Math.abs(out[i]) > Math.abs(out[peak])) peak = i;
+    const delay = peak - at;
+    return Math.abs(out[peak]) > 0.1 && delay >= 0 ? delay : 0;
+  } catch (err) {
+    console.warn('[WebCodecs GPU] AAC delay measurement failed; audio will lag by the encoder priming:', err);
+    return 0;
+  }
+}
+
+/**
  * Extracts and decodes audio data from the source video URL for WebCodecs muxing.
  * Multi-tiered strategy:
  * 1. Fast dedicated backend /api/clip-audio endpoint (returns raw WAV stream from server FFmpeg)
@@ -536,6 +596,8 @@ async function extractAudioData(
 export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Promise<Blob> {
   const {
     videoSourceUrl,
+    audioPolish,
+    staticBackground,
     startTime = 0,
     endTime,
     clipTimeOffset = 0,
@@ -727,6 +789,12 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
 
   if (hasAudioEncoder) {
     audioData = await extractAudioData(videoSourceUrl, startTime, totalDuration);
+    if (audioData && audioPolish) {
+      const pcm = audioData;
+      if (onProgress) onProgress(13, 'Measuring clip loudness...');
+      const gainDb = await resolveGain(audioPolish, () => pcmToWav(pcm.channelData, pcm.sampleRate));
+      applyPolish(pcm.channelData, pcm.sampleRate, gainDb, audioPolish.fadeSec);
+    }
     if (audioData && audioData.channelData.length > 0 && audioData.channelData[0].length > 0) {
       try {
         const aacConfig = {
@@ -819,7 +887,7 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
     } else {
       videoEncoder.configure({
         ...encoderConfig,
-        codec: 'avc1.42001f', // Baseline profile
+        codec: 'avc1.42002a', // Baseline profile, level 4.2 (3.1 caps the coded area at 921,600 px, below 1080x1920)
       });
     }
   } catch (err) {
@@ -833,8 +901,27 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
     let audioChunksCount = 0;
 
     try {
+      const encoderConfig = {
+        codec: audioEncoderCodec,
+        numberOfChannels: audioData.numberOfChannels,
+        sampleRate: audioData.sampleRate,
+        bitrate: audioBitrate,
+      };
+      // Trim the AAC priming without an edit list: pad the input so priming + pad is a whole number of 1024-sample
+      // frames, then drop those frames. The first kept packet decodes to clip sample 0 at pts 0 in every player.
+      const chunkSize = 1024;
+      const delay = audioCodec === 'aac' ? await measureAacDelay(encoderConfig) : 0;
+      const pad = (chunkSize - (delay % chunkSize)) % chunkSize;
+      const skipChunks = (delay + pad) / chunkSize;
+      let pendingMeta: any = null;
+      let seen = 0;
+      if (delay) console.info(`[WebCodecs GPU] AAC priming ${delay} samples: pad ${pad}, drop ${skipChunks} packets.`);
+
       const audioEncoder = new (window as any).AudioEncoder({
         output: (chunk: any, meta: any) => {
+          if (meta?.decoderConfig) pendingMeta = meta;
+          if (seen++ < skipChunks) return;
+          if (pendingMeta) { meta = pendingMeta; pendingMeta = null; }
           audioChunksCount++;
           const chunkData = new Uint8Array(chunk.byteLength);
           chunk.copyTo(chunkData);
@@ -849,16 +936,10 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
         }
       });
 
-      audioEncoder.configure({
-        codec: audioEncoderCodec,
-        numberOfChannels: audioData.numberOfChannels,
-        sampleRate: audioData.sampleRate,
-        bitrate: audioBitrate,
-      });
+      audioEncoder.configure(encoderConfig);
 
-      // Encode audio chunks (1024 samples per frame)
-      const chunkSize = 1024;
-      const totalAudioFrames = audioData.channelData[0].length;
+      // Encode audio chunks (1024 samples per frame); the first `pad` samples are silence
+      const totalAudioFrames = audioData.channelData[0].length + pad;
       for (let offset = 0; offset < totalAudioFrames; offset += chunkSize) {
         if (audioEncodeError) throw audioEncodeError;
         const end = Math.min(totalAudioFrames, offset + chunkSize);
@@ -866,8 +947,9 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
         const timestampUs = Math.round((offset / audioData.sampleRate) * 1_000_000);
 
         const block = new Float32Array(length * audioData.numberOfChannels);
+        const from = Math.max(0, offset - pad);
         for (let ch = 0; ch < audioData.numberOfChannels; ch++) {
-          block.set(audioData.channelData[ch].subarray(offset, end), ch * length);
+          block.set(audioData.channelData[ch].subarray(from, end - pad), ch * length + (from - (offset - pad)));
         }
 
         const audioFrame = new (window as any).AudioData({
@@ -927,6 +1009,12 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
   if (bgCtx) {
     bgCtx.filter = 'blur(6px)';
   }
+  // Cover-fit (centre crop to the canvas aspect) before blurring, like WASM/server; never stretch the frame.
+  const bgScale = Math.max(bgCanvas.width / video.videoWidth, bgCanvas.height / video.videoHeight);
+  const bgSrcW = bgCanvas.width / bgScale;
+  const bgSrcH = bgCanvas.height / bgScale;
+  const bgSrcX = (video.videoWidth - bgSrcW) / 2;
+  const bgSrcY = (video.videoHeight - bgSrcH) / 2;
 
   // Frame stepping helper with safety timeout & hardware decode readiness
   const seekTo = (time: number): Promise<void> => {
@@ -962,11 +1050,13 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
     });
   };
 
+  if (titleText?.trim()) await document.fonts.load(titleFontSpec(titleFont, titleFontSizePx), titleText);
+
   // 8. Draw & Encode Loop
   while (currentSec < (startTime + totalDuration)) {
     if (encodeError) throw encodeError;
 
-    await seekTo(currentSec);
+    if (!staticBackground) await seekTo(currentSec);
 
     // Clear canvas
     ctx.fillStyle = '#000000';
@@ -974,7 +1064,7 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
 
     // Composite Background (blurred or black) via ultra-fast GPU offscreen buffer
     if ((backgroundStyle === 'blur' || backgroundStyle === 'blurred') && bgCtx) {
-      bgCtx.drawImage(video, 0, 0, bgCanvas.width, bgCanvas.height);
+      bgCtx.drawImage(video, bgSrcX, bgSrcY, bgSrcW, bgSrcH, 0, 0, bgCanvas.width, bgCanvas.height);
       ctx.drawImage(bgCanvas, 0, 0, targetWidth, targetHeight);
     }
 
@@ -1133,6 +1223,9 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
 
     const elapsedSec = currentSec - startTime;
     const captionTimestamp = (clipTimeOffset > 0 ? (clipTimeOffset + elapsedSec) : currentSec) - subtitleOffsetSeconds;
+
+    // Audio-only set: the static background covers the (empty) video layers
+    if (staticBackground) ctx.drawImage(staticBackground, 0, 0, targetWidth, targetHeight);
 
     // Draw Title Overlay
     drawTitleOnCanvas(

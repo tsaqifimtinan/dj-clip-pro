@@ -11,6 +11,7 @@ from typing import Optional
 from fastapi import APIRouter, File, Form, HTTPException, Request, Response, UploadFile, status
 from fastapi.responses import FileResponse, StreamingResponse
 
+from backend.utils.local_source import resolve_local_id, resolve_media_ref
 from backend.utils.text import canonical_video_url
 from backend.config import (
     EXPORTS_DIR,
@@ -135,6 +136,42 @@ async def upload_video(
     except Exception as e:
         logger.error(f"Failed to upload video: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to process video upload: {str(e)}")
+
+
+MAX_MEASURE_UPLOAD_BYTES = 30 * 1024 * 1024   # MAX_CLIP_LEN_SEC of 48 kHz stereo 16-bit is ~23 MB
+
+
+@router.post("/api/dj/measure-gain")
+async def measure_gain(file: UploadFile = File(...)):
+    """Loudness gain for one rendered clip's audio (16-bit PCM WAV), measured exactly like the server render.
+
+    Browser renders of uploads call this with the trimmed clip audio. Multipart only, no paths; the temp file is
+    always deleted. Silent input returns gain_db null.
+    """
+    import tempfile
+    import wave
+    from backend.schemas.analyze import MAX_CLIP_LEN_SEC
+    from backend.video_engine import measure_clip_gain
+
+    TEMP_DIR.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix="measure_", suffix=".wav", dir=TEMP_DIR)
+    os.close(fd)
+    tmp = Path(name)
+    try:
+        await _save_uploaded_file_chunked(file, tmp, MAX_MEASURE_UPLOAD_BYTES)   # 413 when oversize
+        try:
+            with wave.open(str(tmp), "rb") as w:
+                seconds = w.getnframes() / float(w.getframerate())
+        except (wave.Error, EOFError, ZeroDivisionError) as e:
+            raise HTTPException(status_code=422, detail=f"Not a PCM WAV file: {e}")
+        if seconds > MAX_CLIP_LEN_SEC + 0.5:   # slack: decoders may add a few ms of samples at a max-length clip
+            raise HTTPException(status_code=422, detail=f"Clip audio is {seconds:.0f} s; the limit is {MAX_CLIP_LEN_SEC} s.")
+        result = await asyncio.to_thread(measure_clip_gain, tmp, None, None, True)
+        if result is None:
+            raise HTTPException(status_code=422, detail="Could not measure loudness of this audio.")
+        return result
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def _find_video_file_on_disk(file_name: str) -> Optional[Path]:
@@ -293,6 +330,10 @@ def get_video_file(file_name: str, request: Request):
     Streams local video files with HTTP byte ranges support (HTTP 206 Partial Content)
     for smooth seeking, immediate playback start, and previewing without loading the whole file.
     """
+    from backend.utils.local_source import LOCAL_ID_RE
+    if LOCAL_ID_RE.fullmatch(os.path.basename(urllib.parse.unquote(file_name)).strip()):
+        # a bare local id is never fuzzy-matched to another file (e.g. a clip export named after it)
+        raise HTTPException(status_code=404, detail="Local sources play from /api/local-media/<id>.")
     file_path = _find_video_file_on_disk(file_name)
     if not file_path or not file_path.exists() or not _is_safe_path(file_path):
         raise HTTPException(status_code=404, detail="Video file not found")
@@ -376,6 +417,14 @@ def get_video_file(file_name: str, request: Request):
             "Content-Disposition": f'inline; filename="{file_path.name}"'
         }
     )
+
+
+@router.get("/api/local-media/{video_id}")
+def get_local_media(video_id: str, request: Request, download: bool = False):
+    """A registered local source, localhost only. Playback (Range requests via FileResponse), or with ?download=1 the
+    original file as an attachment ("Download Full Video": the file is already complete on disk)."""
+    path = resolve_local_id(video_id, request)
+    return FileResponse(path, filename=path.name if download else None)
 
 
 @router.post("/api/upload-bgm")
@@ -497,17 +546,20 @@ def get_watermark_file(file_name: str):
 
 @router.get("/api/clip-frame")
 async def get_clip_frame(
+    request: Request,
     video_id: str,
     timestamp: float = 0.0,
     video_url: Optional[str] = None,
-    cookies: Optional[str] = None
+    cookies: Optional[str] = None,
+    source_type: Optional[str] = None,
 ):
     """
     Returns an extracted real video frame at timestamp for the real video preview.
     Guarantees returning a real video frame, never a promotional thumbnail.
     """
+    ref, is_local = resolve_media_ref(request, video_id, video_url, source_type)   # 403/422 before the try
     try:
-        effective_vurl = video_url or canonical_video_url(video_id)
+        effective_vurl = ref or canonical_video_url(video_id)
         frame_path = await asyncio.to_thread(extract_clip_frame, effective_vurl, video_id, timestamp, cookies)
         if frame_path and os.path.exists(frame_path):
             return FileResponse(frame_path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
@@ -519,12 +571,14 @@ async def get_clip_frame(
 
 @router.get("/api/detect-face")
 async def detect_face(
+    request: Request,
     video_id: str,
     timestamp: float = 0.0,
     video_url: Optional[str] = None,
     facecam_position: Optional[str] = "auto",
     streamer_preset: Optional[str] = "none",
-    cookies: Optional[str] = None
+    cookies: Optional[str] = None,
+    source_type: Optional[str] = None,
 ):
     """
     Detects speaker face coordinates (cx, cy, w, h) on the video at timestamp.
@@ -541,9 +595,12 @@ async def detect_face(
         "h": 0.25,
         "frame_url": f"/api/clip-frame?video_id={video_id}&timestamp={timestamp}"
     }
+    ref, is_local = resolve_media_ref(request, video_id, video_url, source_type)
+    if is_local:
+        default_res["frame_url"] += "&source_type=local"
     try:
         # First try to extract or get the cached frame
-        effective_vurl = video_url or canonical_video_url(video_id)
+        effective_vurl = ref or canonical_video_url(video_id)
         frame_path = await asyncio.to_thread(extract_clip_frame, effective_vurl, video_id, timestamp, cookies)
         if frame_path and os.path.exists(frame_path):
             box = await asyncio.to_thread(
@@ -552,7 +609,7 @@ async def detect_face(
                 facecam_position or "auto",
                 streamer_preset or "none"
             )
-            box["frame_url"] = f"/api/clip-frame?video_id={video_id}&timestamp={timestamp}"
+            box["frame_url"] = default_res["frame_url"]
             return box
 
         # If frame extract didn't complete, check local candidates

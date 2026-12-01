@@ -84,7 +84,7 @@ export const LanguageConfirmModal: React.FC<LanguageConfirmModalProps> = ({
             marginBottom: '1.25rem',
           }}
         >
-          Cheat Clip Pro akan mengambil subtitle/transkrip otomatis dari YouTube sesuai bahasa yang Anda pilih.
+          DJ Clip Pro akan mengambil subtitle/transkrip otomatis dari YouTube sesuai bahasa yang Anda pilih.
           Pastikan audio video ini sesuai agar deteksi momen viral AI tidak meleset:
         </p>
 

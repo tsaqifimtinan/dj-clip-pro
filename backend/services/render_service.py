@@ -5,11 +5,13 @@ import os
 import re
 import subprocess
 import zipfile
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from backend.config import (
     EXPORTS_DIR,
     TEMP_DIR,
+    UPLOADS_DIR,
     download_clip_segment,
     generate_ass_file,
     has_emoji,
@@ -30,6 +32,28 @@ _RENDER_SEMAPHORE = asyncio.Semaphore(1)
 ACTIVE_BATCH_PROCESSES: Dict[str, subprocess.Popen] = {}
 ACTIVE_BATCH_TASKS: Dict[str, asyncio.Task] = {}
 CANCELLED_BATCH_IDS: set = set()
+
+
+def apply_dj_background(raw_path: str, clip: Dict[str, Any], duration: float) -> str:
+    """Audio-only DJ set (4c-2): swap the slice's video (none, or embedded cover art) for the browser-drawn
+    1080x1920 background PNG, like WASM's `-loop 1 -framerate 30 -i bg.png ... -t`. No background_image -> unchanged."""
+    bg = clip.get("background_image")
+    if not bg:
+        return raw_path
+    bg_path = Path(os.path.realpath(bg))
+    if bg_path.parent != UPLOADS_DIR.resolve() or not bg_path.is_file():   # only files /api/upload-watermark wrote
+        raise RuntimeError("background_image must be an uploaded image")
+    out = raw_path[:-len(".mp4")] + "_bg.mp4"
+    cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+           "-loop", "1", "-framerate", "30", "-i", str(bg_path), "-i", raw_path,
+           "-map", "0:v", "-map", "1:a", "-t", f"{duration:.3f}",
+           "-c:v", "libx264", "-preset", "veryfast", "-tune", "stillimage", "-pix_fmt", "yuv420p",
+           "-c:a", "copy", "-movflags", "+faststart", out]
+    res = subprocess.run(cmd, capture_output=True, text=True, timeout=max(120, int(duration * 4)))
+    if res.returncode != 0 or not is_valid_mp4(out):
+        raise RuntimeError(f"Could not apply the DJ background: {res.stderr.strip()[-300:]}")
+    os.unlink(raw_path)
+    return out
 
 
 def kill_process_tree(pid: int):
@@ -207,6 +231,7 @@ async def render_single_batch_clip(
                 "Source video segment is incomplete or corrupted ('moov atom not found'). "
                 "Network lag interrupted the download. Please retry rendering this clip."
             )
+        raw_path = await asyncio.to_thread(apply_dj_background, raw_path, clip, end_t - start_t)
 
         # 2. Transcribe & Generate Subtitles / Title (.ass)
         clip_status["status"] = "transcribing"
@@ -582,7 +607,7 @@ async def render_merged_batch_clips(
                 raise RuntimeError(
                     f"Segment #{i+1} ({s_t:.1f}s - {e_t:.1f}s) is incomplete or corrupted. Please retry rendering."
                 )
-            part_paths.append(p_path)
+            part_paths.append(await asyncio.to_thread(apply_dj_background, p_path, seg, e_t - s_t))
 
         # 2. Concatenate raw video segments
         # TODO(dj): joins are hard cuts; audio fades/loudness apply once to the merged result. Add an optional
@@ -879,6 +904,8 @@ async def process_batch_rendering(batch_id: str, request: RenderBatchRequest):
                     target_url = f"https://www.youtube.com/watch?v={request.video_id}"
             elif not target_url.startswith("http") and not target_url.startswith("/api/video/"):
                 target_url = f"https://www.youtube.com/watch?v={target_url}"
+            if request.source_path:   # validated + resolved in the router (localhost only)
+                target_url = request.source_path
 
             cookies_content = getattr(request, "cookies", None)
             is_merged = bool(settings and getattr(settings, "render_mode", "separate") == "merged")
@@ -967,6 +994,8 @@ async def process_batch_retry(batch_id: str, clip_indices: List[int]):
                     target_url = f"https://www.youtube.com/watch?v={request.video_id}"
             elif not target_url.startswith("http") and not target_url.startswith("/api/video/"):
                 target_url = f"https://www.youtube.com/watch?v={target_url}"
+            if request.source_path:   # validated + resolved in the router (localhost only)
+                target_url = request.source_path
 
             cookies_content = getattr(request, "cookies", None)
             is_merged = bool(batch.get("is_merged")) or bool(settings and getattr(settings, "render_mode", "separate") == "merged")

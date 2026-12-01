@@ -66,6 +66,8 @@ class RenderBatchRequest(BaseModel):
     settings: RenderSettingsModel
     transcript: Optional[List[Dict[str, Any]]] = None
     cookies: Optional[str] = None
+    source_type: Optional[str] = None   # "local": video_id is a registered local file (resolved in the router)
+    source_path: Optional[str] = None   # set by the router from the registry; never accepted from clients
 
 class RetryBatchRequest(BaseModel):
     clip_indices: Optional[List[int]] = None

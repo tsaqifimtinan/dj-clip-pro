@@ -86,6 +86,7 @@ const CAPTION_STYLE_CONFIG: Record<CaptionStyle, { highlight: string; sample: [s
 };
 
 interface ClipStudioSectionProps {
+  sourceType?: string;   // result.source_type: 'local' plays from /api/local-media and is named by id only
   videoUrl: string;
   videoId: string;
   allClips: ViralClip[];
@@ -376,6 +377,7 @@ function getSavedStudioPreferences(): Partial<StudioPreferences> {
 export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
   videoUrl,
   videoId,
+  sourceType,
   allClips,
   markedClips,
   activeClip,
@@ -395,7 +397,9 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
   transcript = [],
 }) => {
   const { t } = useLanguage();
-  const isYouTube = !videoId?.startsWith('upload_') && !videoId?.startsWith('gdrive_') && !videoId?.startsWith('twitch_') && !videoUrl?.includes('/api/video') && !videoUrl?.includes('twitch.tv');
+  // A <video> source (not the YouTube/Twitch embed). 'local' comes from source_type; the rest is the older heuristic.
+  const isDirectVideo = sourceType === 'local' || Boolean(videoUrl && (videoUrl.endsWith('.mp4') || videoUrl.endsWith('.webm') || videoUrl.endsWith('.mov') || videoUrl.endsWith('.mkv') || videoUrl.includes('/api/video') || videoUrl.startsWith('blob:') || videoId?.startsWith('upload_') || videoId?.startsWith('gdrive_')));
+  const isYouTube = !videoId?.startsWith('upload_') && !videoId?.startsWith('gdrive_') && !videoId?.startsWith('twitch_') && sourceType !== 'local' && !videoUrl?.includes('/api/video') && !videoUrl?.includes('twitch.tv');
   const isTwitch = Boolean(videoId?.startsWith('twitch_') || videoUrl?.includes('twitch.tv'));
   const [hasCookies, setHasCookies] = useState<boolean>(() => hasStoredCookies());
 
@@ -865,7 +869,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
 
         const userCookies = getStoredCookies();
         const cookiesParam = userCookies ? `&cookies=${encodeURIComponent(userCookies)}` : '';
-        const res = await fetch(`/api/detect-face?video_id=${encodeURIComponent(videoId)}&timestamp=${clipStart}&video_url=${encodeURIComponent(videoUrl || '')}&facecam_position=${encodeURIComponent(facecamPosition)}&streamer_preset=${encodeURIComponent(streamerPreset)}${cookiesParam}`);
+        const res = await fetch(`/api/detect-face?video_id=${encodeURIComponent(videoId)}&timestamp=${clipStart}&video_url=${encodeURIComponent(videoUrl || '')}&facecam_position=${encodeURIComponent(facecamPosition)}&streamer_preset=${encodeURIComponent(streamerPreset)}${cookiesParam}${sourceType === 'local' ? '&source_type=local' : ''}`);
         if (res.ok && isMounted) {
           const data = await res.json();
           if (data && typeof data.cx === 'number') {
@@ -878,7 +882,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
     };
     fetchFace();
     return () => { isMounted = false; };
-  }, [videoId, previewClipIndex, clipStart, videoUrl, facecamPosition, streamerPreset]);
+  }, [videoId, previewClipIndex, clipStart, videoUrl, facecamPosition, streamerPreset, sourceType]);
 
   // Calculate horizontal crop percentage (0 = leftmost edge, 50 = center, 100 = rightmost edge)
   const previewCropPercent = useMemo(() => {
@@ -925,7 +929,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
   const initPreviewPlayer = () => {
     if (!videoId && !videoUrl) return;
 
-    const isDirect = Boolean(videoUrl && (videoUrl.endsWith('.mp4') || videoUrl.endsWith('.webm') || videoUrl.endsWith('.mov') || videoUrl.endsWith('.mkv') || videoUrl.includes('/api/video') || videoUrl.startsWith('blob:') || videoId?.startsWith('upload_') || videoId?.startsWith('gdrive_')));
+    const isDirect = isDirectVideo;
     if (isDirect) {
       setPlayerReady(true);
       setCurrentTime(clipStart);
@@ -1815,18 +1819,30 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
     setSubtitleOffsetSeconds(0.0);
   };
 
+  // DJ results (clips carry `kind`): show captions and face tracking off, matching what the render forces
+  // (useBatchRender). Those two values are not persisted while a DJ result is open, so transcript sessions keep theirs.
+  const isDjResult = allClips.some(c => c.kind);
+  const [appliedDjMode, setAppliedDjMode] = useState(false);   // adjust-state-on-change during render, no effect
+  if (appliedDjMode !== isDjResult) {
+    const saved = getSavedStudioPreferences();
+    setAppliedDjMode(isDjResult);
+    setCaptionStyle(isDjResult ? 'none' : (saved.captionStyle ?? DEFAULT_STUDIO_PREFS.captionStyle));
+    setEnableFaceTracking(isDjResult ? false : (saved.enableFaceTracking ?? DEFAULT_STUDIO_PREFS.enableFaceTracking));
+  }
+
   // Automatically persist studio customization preferences to localStorage
   useEffect(() => {
+    const saved = isDjResult ? getSavedStudioPreferences() : null;
     const prefs: StudioPreferences = {
       aspectRatio,
       backgroundStyle,
-      enableFaceTracking,
+      enableFaceTracking: saved ? (saved.enableFaceTracking ?? DEFAULT_STUDIO_PREFS.enableFaceTracking) : enableFaceTracking,
       manualCropX,
       isManualCropX,
       streamerPreset,
       facecamPosition,
       titlePosition,
-      captionStyle,
+      captionStyle: saved ? (saved.captionStyle ?? DEFAULT_STUDIO_PREFS.captionStyle) : captionStyle,
       captionFont,
       titleFont,
       fontSize,
@@ -1858,6 +1874,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
       console.warn('Failed to persist studio preferences to localStorage:', e);
     }
   }, [
+    isDjResult,
     aspectRatio,
     backgroundStyle,
     enableFaceTracking,
@@ -4684,7 +4701,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
               >
                 {backgroundStyle === 'blurred' && aspectRatio !== '9:16' && aspectRatio !== '16:9_landscape' && (
                   <div className="ambient-blur-backdrop" style={{ overflow: 'hidden' }}>
-                    {videoUrl && (videoUrl.endsWith('.mp4') || videoUrl.endsWith('.webm') || videoUrl.endsWith('.mov') || videoUrl.endsWith('.mkv') || videoUrl.includes('/api/video') || videoUrl.startsWith('blob:') || videoId?.startsWith('upload_') || videoId?.startsWith('gdrive_')) ? (
+                    {isDirectVideo ? (
                       <video
                         ref={ambientVideoRef}
                         src={videoUrl ? encodeURI(videoUrl) : `/api/video/${encodeURIComponent(videoId || '')}`}
@@ -4696,6 +4713,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                             console.warn('Ambient blob video playback error:', e);
                             return;
                           }
+                          if (sourceType === 'local') return;   // never guess another file for a local source
                           const fallback = `/api/video/${encodeURIComponent(videoId || '')}`;
                           if (videoId && vid.src !== fallback && !vid.src.endsWith(fallback)) {
                             vid.src = fallback;
@@ -4767,7 +4785,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                   <div className={`wireframe-content-box aspect-${aspectRatio.replace(':', '').replace('_', '')} ${streamerPreset === 'split_top_cam' ? 'split-mode' : ''}`}>
                     <div className="wireframe-content-inner">
                       {/* HTML5 or YouTube Player slot - ALWAYS STABLY MOUNTED */}
-                      {videoUrl && (videoUrl.endsWith('.mp4') || videoUrl.endsWith('.webm') || videoUrl.endsWith('.mov') || videoUrl.endsWith('.mkv') || videoUrl.includes('/api/video') || videoUrl.startsWith('blob:') || videoId?.startsWith('upload_') || videoId?.startsWith('gdrive_')) ? (
+                      {isDirectVideo ? (
                         <video
                           ref={directVideoRef}
                           src={videoUrl ? encodeURI(videoUrl) : `/api/video/${encodeURIComponent(videoId || '')}`}
@@ -4779,6 +4797,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                               console.warn('Direct blob video playback error:', e);
                               return;
                             }
+                            if (sourceType === 'local') return;   // never guess another file for a local source
                             const fallback = `/api/video/${encodeURIComponent(videoId || '')}`;
                             if (videoId && vid.src !== fallback && !vid.src.endsWith(fallback)) {
                               vid.src = fallback;
@@ -5409,7 +5428,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
             )}
           </div>
           <span className="meta-sub">
-            {t.studio.outputMetaSub}
+            {isDjResult ? 'Output: 1080×1920 MP4 · No captions or face tracking' : t.studio.outputMetaSub}
           </span>
         </div>
 
@@ -5959,6 +5978,16 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                               {clip.step_name ? `${clip.step_name} (${overallPercent}%)` : `${overallPercent}%`}
                             </span>
                           </div>
+                        )}
+                        {clip.status === 'completed' && clip.renderer && (
+                          <span className="quick-dl-btn" title="Browser engine that rendered this clip" style={{ marginRight: '0.35rem', background: 'rgba(255,255,255,0.06)', color: 'var(--text-secondary)' }}>
+                            {clip.renderer === 'webcodecs' ? 'WebCodecs' : 'WASM'}
+                          </span>
+                        )}
+                        {clip.status === 'completed' && clip.no_loudness && (
+                          <span className="quick-dl-btn" title="Loudness measurement failed; this clip has fades but no loudness gain" style={{ marginRight: '0.35rem', background: 'rgba(255,180,0,0.12)', color: '#ffb400' }}>
+                            no loudness polish
+                          </span>
                         )}
                         {clip.status === 'completed' && (
                           clip.download_url ? (

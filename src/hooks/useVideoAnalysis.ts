@@ -1,8 +1,10 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import type { AnalyzeResponse, ViralClip } from '../types';
+import type { AnalysisMode, AnalyzeResponse, DjOptions, ViralClip } from '../types';
 import { isGoogleDriveUrl, extractVideoId } from '../utils/urlUtils';
 import { getStoredCookies } from '../utils/cookieUtils';
 import { extractAudioFromVideoClient } from '../utils/audioExtractor';
+import { isLocalhostApp, normalizeDjOptions } from '../utils/djOptions';
+import type { SourceType } from '../utils/renderRouting';
 
 interface UseVideoAnalysisOptions {
   t: any;
@@ -11,6 +13,7 @@ interface UseVideoAnalysisOptions {
   gdriveUrl: string;
   twitchUrl: string;
   uploadedVideoFile: File | null;
+  localPath: string;
   uploadedVideoInfo: any;
   setUploadedVideoInfo: (info: any) => void;
   setIsUploadingVideo: (isUploading: boolean) => void;
@@ -31,11 +34,13 @@ interface UseVideoAnalysisOptions {
   customRangeStart: string;
   customRangeEnd: string;
   skipLanguageConfirm: boolean;
+  analysisMode: AnalysisMode;
+  djOptions: DjOptions;
   setShowLanguageConfirmModal: (show: boolean) => void;
   setWorkflowTab: (tab: 'source' | 'clips' | 'clipper') => void;
   setResult: (res: AnalyzeResponse | null) => void;
   setActiveClip: (clip: ViralClip | null) => void;
-  initPlayer: (id: string, force?: boolean) => void;
+  initPlayer: (id: string, force?: boolean, sourceType?: SourceType) => void;
   refreshHistory: () => void;
 }
 
@@ -46,6 +51,7 @@ export function useVideoAnalysis({
   gdriveUrl,
   twitchUrl,
   uploadedVideoFile,
+  localPath,
   uploadedVideoInfo,
   setUploadedVideoInfo,
   setIsUploadingVideo,
@@ -66,6 +72,8 @@ export function useVideoAnalysis({
   customRangeStart,
   customRangeEnd,
   skipLanguageConfirm,
+  analysisMode,
+  djOptions,
   setShowLanguageConfirmModal,
   setWorkflowTab,
   setResult,
@@ -149,8 +157,11 @@ export function useVideoAnalysis({
   const handleAnalyze = useCallback(async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
 
+    // DJ "Local path" (localhost only): the server reads the file in place, no browser extraction or upload.
+    const localSourcePath = sourceMode === 'upload' && analysisMode === 'dj' && !uploadedVideoFile && !uploadedVideoInfo
+      && isLocalhostApp() ? localPath.trim() : '';
     if (sourceMode === 'upload') {
-      if (!uploadedVideoFile && !uploadedVideoInfo) {
+      if (!uploadedVideoFile && !uploadedVideoInfo && !localSourcePath) {
         setError(t.errors.chooseVideoFilePrompt);
         return;
       }
@@ -164,7 +175,11 @@ export function useVideoAnalysis({
       if (!url.trim()) return;
     }
 
-    if (apiProvider === 'gemini') {
+    const isDj = analysisMode === 'dj';
+    const dj = normalizeDjOptions(djOptions);
+    if (isDj) {
+      // DJ mode is audio-only detection on the server: no API key needed.
+    } else if (apiProvider === 'gemini') {
       if (!apiKey.trim()) {
         setError(t.errors.apiKeyRequired);
         return;
@@ -201,7 +216,7 @@ export function useVideoAnalysis({
       }
     }
 
-    if (subtitlesSource === 'manual' && !manualSubtitlesContent.trim()) {
+    if (!isDj && subtitlesSource === 'manual' && !manualSubtitlesContent.trim()) {
       setError(t.errors.chooseSubtitleFile);
       return;
     }
@@ -210,6 +225,13 @@ export function useVideoAnalysis({
       ? `_range_${rangeStartSecs ?? 0}_${rangeEndSecs ?? 'end'}`
       : '';
     const manualSuffix = subtitlesSource === 'manual' ? '_manual' : '';
+    // One place for the results-cache key. DJ results key on the DJ options so a transcript result is never served for
+    // a DJ request (and vice versa); useHistory reads "dj" as the duration token and the rest as the suffix.
+    const cacheKeyTail = (id: string) => isDj
+      ? `${id}_dj_${dj.min_len}-${dj.max_len}-${dj.max_clips}-${dj.snap_to_bar ? 1 : 0}`
+      : `${id}_${durationPref}_model_${selectedModel}${clipCountMode === 'auto' ? '_clips_auto' : `_clips_${targetClipCount}`}`
+        + `${customPrompt.trim() ? `_prompt_${customPrompt.trim().replace(/[^a-zA-Z0-9]/g, '_')}` : ''}`
+        + `${rangeSuffix}${manualSuffix}${subtitlesSource === 'youtube' ? `_lang_${transcriptLanguage}` : ''}`;
 
     let targetAnalyzeUrl = sourceMode === 'gdrive' ? gdriveUrl.trim() : (sourceMode === 'twitch' ? (twitchUrl.trim() || url.trim()) : url.trim());
     let videoId = extractVideoId(targetAnalyzeUrl);
@@ -224,7 +246,7 @@ export function useVideoAnalysis({
       setCurrentStep(1);
       setStepProgress({ 1: 20, 2: 0, 3: 0, 4: 0 });
       setOverallProgress(5);
-      setActiveProcessingModel(selectedModel);
+      setActiveProcessingModel(isDj ? 'dj-audio-v1' : selectedModel);
 
       if (!currentVideoInfo && uploadedVideoFile) {
         setIsUploadingVideo(true);
@@ -235,7 +257,7 @@ export function useVideoAnalysis({
         try {
           const { audioFile, metadata } = await extractAudioFromVideoClient(uploadedVideoFile, (stage) => {
             setAiDetail(stage);
-          });
+          }, isDj ? 22050 : 16000);
 
           setAiStage('Uploading AI Audio');
           setAiDetail(`Uploading compressed audio track (${(audioFile.size / (1024 * 1024)).toFixed(1)} MB)...`);
@@ -308,11 +330,7 @@ export function useVideoAnalysis({
 
     // Cache check for YouTube
     if (sourceMode === 'youtube' && videoId) {
-      const promptSuffix = customPrompt.trim() ? `_prompt_${customPrompt.trim().replace(/[^a-zA-Z0-9]/g, '_')}` : '';
-      const modelSuffix = `_model_${selectedModel}`;
-      const clipsSuffix = clipCountMode === 'auto' ? '_clips_auto' : `_clips_${targetClipCount}`;
-      const langSuffix = subtitlesSource === 'youtube' ? `_lang_${transcriptLanguage}` : '';
-      const cacheKey = `cheat_clip_cache_${videoId}_${durationPref}${modelSuffix}${clipsSuffix}${promptSuffix}${rangeSuffix}${manualSuffix}${langSuffix}`;
+      const cacheKey = `cheat_clip_cache_${cacheKeyTail(videoId)}`;
 
       const cachedData = localStorage.getItem(cacheKey);
       if (cachedData) {
@@ -356,7 +374,7 @@ export function useVideoAnalysis({
           }
 
           setTimeout(() => {
-            initPlayer(parsedData.video_id);
+            initPlayer(parsedData.video_id, false, parsedData.source_type);
           }, 100);
 
           return;
@@ -377,7 +395,7 @@ export function useVideoAnalysis({
     const isGDrive = isGoogleDriveUrl(targetAnalyzeUrl);
     setAiStage(isGDrive ? 'Connecting to Google Drive' : 'Initializing Analysis Pipeline');
     setAiDetail(sourceMode === 'upload' ? 'Inspecting local video container & audio track...' : isGDrive ? 'Connecting to Google Drive and resolving video...' : 'Connecting to YouTube and resolving media stream metadata...');
-    const effectiveModel = apiProvider === 'openrouter' ? openRouterModel : selectedModel;
+    const effectiveModel = isDj ? 'dj-audio-v1' : apiProvider === 'openrouter' ? openRouterModel : selectedModel;
     setActiveProcessingModel(effectiveModel);
     setLoadingDetails(sourceMode === 'upload' ? 'Inspecting local video file...' : isGDrive ? 'Connecting to Google Drive...' : 'Connecting to YouTube...');
 
@@ -392,7 +410,13 @@ export function useVideoAnalysis({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: abortCtrl.signal,
-        body: JSON.stringify({
+        body: JSON.stringify(isDj ? {
+          url: localSourcePath ? '' : targetAnalyzeUrl,
+          source_path: localSourcePath || undefined,
+          mode: 'dj',
+          dj,
+          cookies: userCookies || undefined,
+        } : {
           url: targetAnalyzeUrl,
           duration: durationPref,
           api_key: apiProvider === 'gemini' ? (apiKey.trim() || undefined) : undefined,
@@ -411,6 +435,11 @@ export function useVideoAnalysis({
         }),
       });
 
+      if (!response.ok) {   // validation errors (403/422) arrive as JSON before any SSE
+        const err = await response.json().catch(() => ({}));
+        const detail = err.detail ?? err.error;
+        throw new Error(typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : `Analysis failed (HTTP ${response.status})`);
+      }
       if (!response.body) throw new Error('No response stream from server.');
 
       const reader = response.body.getReader();
@@ -505,12 +534,8 @@ export function useVideoAnalysis({
 
       if (resultData.video_id) {
         try {
-          const promptSuffix = customPrompt.trim() ? `_prompt_${customPrompt.trim().replace(/[^a-zA-Z0-9]/g, '_')}` : '';
-          const modelSuffix = `_model_${selectedModel}`;
-          const clipsSuffix = clipCountMode === 'auto' ? '_clips_auto' : `_clips_${targetClipCount}`;
-          const langSuffix = subtitlesSource === 'youtube' ? `_lang_${transcriptLanguage}` : '';
-          const targetCacheKey = `cheat_clip_cache_${resultData.video_id}_${durationPref}${modelSuffix}${clipsSuffix}${promptSuffix}${rangeSuffix}${manualSuffix}${langSuffix}`;
-          const tsKey = `cheat_clip_ts_${resultData.video_id}_${durationPref}${modelSuffix}${clipsSuffix}${promptSuffix}${rangeSuffix}${manualSuffix}${langSuffix}`;
+          const targetCacheKey = `cheat_clip_cache_${cacheKeyTail(resultData.video_id)}`;
+          const tsKey = `cheat_clip_ts_${cacheKeyTail(resultData.video_id)}`;
 
           const persistData = {
             ...resultData,
@@ -539,7 +564,7 @@ export function useVideoAnalysis({
       setLoading(false);
 
       if (resultData.clips?.length > 0) setActiveClip(resultData.clips[0]);
-      setTimeout(() => initPlayer(resultData!.video_id), 100);
+      setTimeout(() => initPlayer(resultData!.video_id, false, resultData!.source_type), 100);
 
       setTimeout(() => {
         const dashboard = document.querySelector('.dashboard-grid');
@@ -576,6 +601,8 @@ export function useVideoAnalysis({
       setLoading(false);
     }
   }, [
+    analysisMode,
+    djOptions,
     apiKey,
     apiProvider,
     clipCountMode,
@@ -605,6 +632,7 @@ export function useVideoAnalysis({
     twitchUrl,
     uploadedVideoFile,
     uploadedVideoInfo,
+    localPath,
     url,
   ]);
 
@@ -622,12 +650,12 @@ export function useVideoAnalysis({
 
   const handleFormSubmit = useCallback((e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (sourceMode === 'youtube' && subtitlesSource === 'youtube' && !skipLanguageConfirm) {
+    if (analysisMode !== 'dj' && sourceMode === 'youtube' && subtitlesSource === 'youtube' && !skipLanguageConfirm) {
       setShowLanguageConfirmModal(true);
       return;
     }
     handleAnalyze(e);
-  }, [handleAnalyze, setShowLanguageConfirmModal, skipLanguageConfirm, sourceMode, subtitlesSource]);
+  }, [analysisMode, handleAnalyze, setShowLanguageConfirmModal, skipLanguageConfirm, sourceMode, subtitlesSource]);
 
   return {
     loading,

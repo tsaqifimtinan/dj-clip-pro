@@ -5,7 +5,7 @@ import os
 import re
 from typing import List, Optional
 
-from fastapi import APIRouter, HTTPException, Header
+from fastapi import APIRouter, HTTPException, Header, Request
 from fastapi.responses import StreamingResponse
 from google import genai
 from google.genai import types
@@ -333,8 +333,14 @@ async def list_openrouter_models_endpoint(
 
 
 @router.post("/api/analyze")
-async def analyze_video(request: AnalyzeRequest):
+async def analyze_video(request: AnalyzeRequest, http_request: Request):
     """Stream real-time progress via Server-Sent Events, then deliver the final result."""
+
+    if request.source_path is not None:
+        from backend.utils.local_source import resolve_local_source
+        request.source_path = str(resolve_local_source(request.source_path, http_request))   # 403 / 422 here
+        if request.mode != "dj":
+            raise HTTPException(status_code=422, detail="source_path is only supported in DJ mode.")
 
     if request.mode == "dj":
         return StreamingResponse(dj_analyze_stream(request), media_type="text/event-stream",

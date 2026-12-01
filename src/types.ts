@@ -40,7 +40,20 @@ export interface ViralClip {
   hashtag_suggestion?: string;
   bpm?: number | null;
   kind?: 'drop' | 'build' | 'peak' | null;
+  gain_db?: number | null;   // DJ: analysis-time loudness gain (YouTube/Drive); null = measure at render time
 }
+
+export type AnalysisMode = 'transcript' | 'dj';
+
+// Subset of the backend DjOptions the UI exposes; min_gap / pre/post roll keep their server defaults.
+export interface DjOptions {
+  min_len: number;
+  max_len: number;
+  max_clips: number;
+  snap_to_bar: boolean;
+}
+
+export const DEFAULT_DJ_OPTIONS: DjOptions = { min_len: 20, max_len: 45, max_clips: 10, snap_to_bar: true };
 
 export interface AnalyzeResponse {
   video_id: string;
@@ -52,11 +65,13 @@ export interface AnalyzeResponse {
   transcript?: TranscriptLine[];
   model?: string;
   video_url?: string;
-  source_type?: 'youtube' | 'upload' | 'gdrive' | 'twitch';
+  source_type?: 'youtube' | 'upload' | 'gdrive' | 'twitch' | 'local';
+  source_width?: number;     // 'local': video size; absent = audio-only
+  source_height?: number;
 }
 
 export type AspectRatioOption = '9:16' | '1:1' | '4:3' | '16:9' | '16:9_landscape';
-export type BackgroundStyle = 'black' | 'blurred';
+export type BackgroundStyle = 'black' | 'blurred' | 'crop';   // 'crop': 9:16 centre crop on every renderer (DJ, vertical sources)
 export type CaptionStyle = 
   | 'viral_pop' 
   | 'beast_punch' 
@@ -174,6 +189,9 @@ export interface RenderSettings {
   // Multi-Segment Merged Highlight Video
   renderMode?: 'separate' | 'merged';
   compilationTitle?: string;
+  // Audio polish (server render path; DJ mode sets 0.3 s / true)
+  audioFadeSec?: number;
+  loudnorm?: boolean;
 }
 
 export type RenderStepKey = 'fetch_source' | 'slice_clip' | 'prep_assets' | 'rendering_gpu' | 'finalizing';
@@ -206,6 +224,8 @@ export interface RenderClipStatus {
   elapsed_sec?: number;
   eta_sec?: number;
   download_url?: string;
+  renderer?: 'webcodecs' | 'wasm';   // browser engine that produced the file (client renders only)
+  no_loudness?: boolean;   // DJ client render: gain measurement failed, fades only
   error_message?: string;
   error?: string;
 }

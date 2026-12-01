@@ -150,5 +150,65 @@ fields already exist on `RenderSettingsModel`. Phase 3's `afade` and `loudnorm` 
 - **Merged render joins are hard cuts.** `render_merged_batch_clips` concatenates segments with the `concat` filter, then
   applies fades/loudness once to the final audio. Option: an `acrossfade` of ~0.3 s at each join, behind a render
   setting that is off by default. See the TODO in `backend/services/render_service.py`.
-- **Browser render path has no fades or loudness gain.** It is the UI default for uploads, for any deployed
-  (non-localhost) instance, and on local machines without an NVENC/AMF/QSV GPU. To be decided before Phase 4.
+- ~~Browser render path has no fades or loudness gain.~~ Done in Phase 4b (below).
+
+- **YouTube/Drive results carry no source dimensions** (open, not scheduled). DJ layout orientation is known only for
+  local uploads, so a vertical Drive set is treated as horizontal (fitted over blur instead of centre-cropped). Cheap
+  fix later: have the server return optional `source_width`/`source_height` in `AnalyzeResponse`.
+
+## Phase 4b: browser audio polish
+
+- DJ uploads are decoded in the browser to **22.05 kHz mono** (the analysis rate, ~159 MB/h, 2 h = ~318 MB, under the
+  4 GB upload cap). Transcript mode keeps 16 kHz.
+- `ViralClip.gain_db`: measured at analysis time per clip from the native-rate audio (YouTube `yt_audio_<id>.*`, Drive
+  download) with the render's own loudnorm first pass + `_two_pass_gain` (`video_engine.measure_clip_gain`). Uploads
+  get `null` (the uploaded copy is the 22 kHz analysis file).
+- Browser renders: `gain = clip.gain_db ?? POST /api/dj/measure-gain(clip audio)`, then 0.3 s linear fades
+  (`src/utils/djAudioPolish.ts`). WebCodecs applies them to the clip PCM; WASM decodes the clip audio once and adds
+  the server's exact `-af` chain. A failed measurement renders with fades only and shows "no loudness polish".
+- The clip audio is sent **stereo**, not mono: R128 sums channel power, so a mono downmix read 3.1-3.8 dB quieter and
+  up to 0.44 dB low on true peak on real tracks, which would over-boost.
+- `/api/dj/measure-gain`: multipart 16-bit PCM WAV only (ffmpeg demuxer pinned to wav), 30 MB, <= 120 s, temp file
+  removed in `finally`.
+
+Real-browser parity (2026-11-28). Synthetic set uploaded as a 1280x720 mp4: browser extract at 22.05 kHz
+(3.97 MB), `/api/upload-video`, DJ analysis, then one clip ("Drop @ 00:44", 37.5-58.1 s, `gain_db` null, so both
+browser renders called measure-gain) rendered 9:16 blurred. Measured with `ebur128=peak=true`:
+
+| Renderer | How it ran | Audio | LUFS | dBTP |
+|---|---|---|---|---|
+| Server | `/api/render-batch`, source served from `/api/video/` | AAC 192k, 44.1 kHz | -14.1 | -2.5 |
+| WebCodecs | headless Google Chrome | AAC 192k (Chrome encoder) | -14.0 | -2.2 |
+| WASM | Playwright Chromium, ffmpeg.wasm | AAC 192k (DJ; was 128k: -14.4 / -2.7) | -14.2 | -2.2 |
+
+Fade ramps: server and WASM agree within 0.6 dB at 5/75/150/225/400 ms from both ends. The WebCodecs ramp has the
+same shape, starting 48 ms later (see below).
+
+Known issues:
+- WebCodecs output starts with 48.0 ms of silence: AAC encoder priming (2112 samples at 44.1 kHz) with no edit list
+  from mp4-muxer, so its audio lags the video by ~48 ms. Pre-existing; affects every WebCodecs render.
+- WebCodecs' fade-out ends at the clip's last sample. Server and WASM trim 50 ms first (the `-shortest` margin).
+- Transcript mode only: 9:16 + black is a crop on server/WebCodecs but a black letterbox on WASM. DJ mode avoids
+  it by sending 'crop' (4c-1).
+
+## Phase 4c-1: DJ render layout
+
+DJ renders choose the layout by source orientation instead of the studio prefs (`djRenderLayout`):
+horizontal/unknown -> `16:9` + `blurred` (whole frame fitted on the 1080x1920 canvas over a blurred cover of itself);
+vertical/square -> `9:16` + `crop`, centred (`cropXPercent` 50 plus a centre `faceBox`, so WebCodecs skips face
+detection). The WebCodecs blurred background is now cover-fit before blurring, like WASM and the server.
+
+## Phase 4c-2: audio-only sets
+
+- The upload picker accepts `audio/*` plus .mp3/.wav/.flac/.m4a. The browser extracts 22.05 kHz mono for analysis
+  exactly as for video.
+- Audio-only uploads render over a static 1080x1920 background (`src/utils/djBackground.ts`): an optional cover image
+  (object-fit cover, 50% black overlay) or a gradient from an FNV-1a hash of the set title, and the clip title (Outfit
+  800, max 3 lines, word wrap, ellipsis) centred between the top 10% and the bottom 20%. The font is awaited first.
+  The canvas is rendered once per clip. WebCodecs draws it every frame; WASM encodes it to bg.png and runs
+  `-loop 1 -framerate 30 -i bg.png ... -t <clip>`.
+- WASM now draws the title on video renders too: the same `drawTitleOnCanvas` as WebCodecs on a transparent
+  title.png, overlaid (`enable` for 5 s / 10 s titles).
+- Verified in real browsers through the UI (`scripts/e2e/dj_upload_render.mjs`), mp3 and wav on both renderers:
+  -14.1 to -14.4 LUFS, -2.1 to -2.3 dBTP. WASM still-image output lasts exactly the clip length
+  (`scripts/e2e/wasm_static_duration.mjs`: 12.5 s -> 375 frames, 45.3 s -> 1359 frames).

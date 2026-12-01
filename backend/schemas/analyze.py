@@ -14,6 +14,7 @@ class ViralClip(BaseModel):
     hashtag_suggestion: str = Field(default="", description="Relevant hashtags suggestion (e.g. #hashtag1 #hashtag2)")
     bpm: Optional[float] = Field(default=None, description="DJ mode only: set tempo")
     kind: Optional[Literal["drop", "build", "peak"]] = Field(default=None, description="DJ mode only: moment type")
+    gain_db: Optional[float] = Field(default=None, description="DJ mode only: loudness gain measured on the native-rate audio (YouTube/Drive); None = measure at render time")
 
 class ViralClipGemini(BaseModel):
     title: str = Field(description="Catchy clip title, max 8 words, in the EXACT SAME LANGUAGE as the video transcript (STRICT ZERO-TRANSLATION RULE: English is English, Indonesian is Indonesian, Spanish is Spanish). NEVER use first-person pronouns ('I', 'me', 'my', 'myself', 'aku', 'saya'). Attribute to the person speaking by name, host/guest title, or use third-person objective framing so it does not look like the user's opinion.")
@@ -30,9 +31,12 @@ class VideoAnalysis(BaseModel):
     summary: str = Field(description="1-2 sentence video summary in the EXACT SAME LANGUAGE as the video transcript (STRICT ZERO-TRANSLATION RULE: English stays English, Indonesian stays Indonesian, Spanish stays Spanish), followed by 2-4 relevant hashtags")
     clips: List[ViralClipGemini] = Field(description="List of viral clip candidates, sorted by virality_score desc")
 
+MAX_CLIP_LEN_SEC = 120   # DJ clip length limit: DjOptions, the UI clamp (src/utils/djOptions.ts) and /api/dj/measure-gain
+
+
 class DjOptions(BaseModel):
-    min_len: float = Field(20.0, ge=5, le=180)
-    max_len: float = Field(45.0, ge=5, le=180)
+    min_len: float = Field(20.0, ge=5, le=MAX_CLIP_LEN_SEC)
+    max_len: float = Field(45.0, ge=5, le=MAX_CLIP_LEN_SEC)
     max_clips: int = Field(10, ge=1, le=50)
     min_gap: float = Field(30.0, ge=0, le=600)
     snap_to_bar: bool = True
@@ -64,6 +68,7 @@ class AnalyzeRequest(BaseModel):
     transcript_language: Optional[str] = Field("id", description="Target transcript language for YouTube auto transcripts: 'id' or 'en'")
     mode: Literal["transcript", "dj"] = Field("transcript", description="'dj' = audio-only drop/peak detection, no API key needed")
     dj: Optional[DjOptions] = Field(None, description="DJ mode options")
+    source_path: Optional[str] = Field(None, description="DJ mode, localhost + local install only: absolute path of a media file read in place")
 
 class HeatmapPoint(BaseModel):
     start_time: float
@@ -88,3 +93,5 @@ class AnalyzeResponse(BaseModel):
     model: Optional[str] = None
     video_url: Optional[str] = None
     source_type: Optional[str] = "youtube"
+    source_width: Optional[int] = None    # "local" sources: video size; None = audio-only
+    source_height: Optional[int] = None
