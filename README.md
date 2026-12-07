@@ -136,6 +136,27 @@ Cheat Clip PRO uses Google's AI to find the best viral moments for free:
    * **Hardware Acceleration**: Choose your graphics card (NVIDIA, AMD, Intel) or CPU.
 5. **Batch Render & Download** — Click **Batch Render**, then download all your finished videos together in one **.ZIP** file!
 
+### 📦 Download All Raw Clips (.zip)
+
+Under **Recommended Clips**, **Download All 16:9** and **Download All 9:16** cut every clip from the source and download them as one ZIP. **Download Marked 16:9 / 9:16** do the same for only the clips you marked. Each batch uses one ratio:
+
+* **16:9** keeps the source frame and resolution (a 16:9 source gives 16:9 clips).
+* **9:16** is a center crop scaled to 1080×1920, the same as the per-clip **9:16** button. It doesn't track faces.
+
+A progress bar shows `Slicing 12 / 40 clips...` and has a **Cancel** button. The ZIP downloads by itself when the job finishes.
+
+* Each file is named `001_<clip title>.mp4`, `002_...` in clip order, and the archive is named `djclippro_clips_<YYYYMMDD_HHMMSS>_16x9.zip` or `..._9x16.zip`.
+* If a clip fails to slice, the rest still go through. The ZIP then includes an `errors.txt` that lists each failed clip and the reason, and the app shows a summary such as "38 of 40 clips succeeded".
+* Clips you already downloaded one at a time in the same ratio are reused, not sliced again.
+* Not available for files uploaded in the browser (those are cut in the browser). Use the per-clip buttons for them.
+
+| Env var (backend) | Default | Meaning |
+|---|---|---|
+| `BATCH_DOWNLOAD_WORKERS` | `2` | How many clips are sliced at the same time. Raise it on a strong machine. |
+| `BATCH_DOWNLOAD_TTL_SECONDS` | `1800` | How long a finished batch and its slices are kept if they are never downloaded. They are deleted as soon as the ZIP has been fully downloaded. |
+
+If you close the tab, the server stops slicing new clips about 90 seconds later. API: `POST /api/clips/batch-download` (body includes `"aspect_ratio": "16:9" | "9:16"`, default `16:9`) → `GET /api/clips/batch-download/status/{id}` (`{done, total, state, ...}`) → `GET /api/clips/batch-download/download/{id}`. To cancel, send `POST /api/clips/batch-download/cancel/{id}`.
+
 ---
 
 ## ❓ Common Problems & Easy Fixes

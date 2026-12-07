@@ -6,9 +6,7 @@
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: var(--overlay);
   z-index: 99999;
   display: flex;
   align-items: center;
@@ -24,7 +22,6 @@
   max-height: 90vh;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85), 0 0 20px rgba(255, 0, 255, 0.12);
   overflow: hidden;
   animation: modalScaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -46,7 +43,7 @@
 
 .headerIcon {
   font-size: 1.3rem;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   color: var(--primary);
 }
 
@@ -54,7 +51,7 @@
   margin: 0;
   font-size: 1.1rem;
   font-weight: 700;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   color: var(--text-primary);
 }
 
@@ -106,27 +103,27 @@
 .spinnerPrimary {
   width: 44px;
   height: 44px;
-  border: 3px solid rgba(255, 0, 255, 0.2);
+  border: 3px solid var(--line);
   border-top-color: var(--primary);
-  border-radius: var(--radius-full);
+  border-radius: 0;
   animation: spin 0.8s linear infinite;
 }
 
 .spinnerSuccess {
   width: 44px;
   height: 44px;
-  border: 3px solid rgba(16, 185, 129, 0.2);
+  border: 3px solid var(--line);
   border-top-color: var(--status-success);
-  border-radius: var(--radius-full);
+  border-radius: 0;
   animation: spin 0.8s linear infinite;
 }
 
 .spinnerSm {
   width: 18px;
   height: 18px;
-  border: 2px solid rgba(255, 255, 255, 0.2);
+  border: 2px solid var(--line);
   border-top-color: var(--primary);
-  border-radius: var(--radius-full);
+  border-radius: 0;
   animation: spin 0.8s linear infinite;
 }
 
@@ -135,7 +132,7 @@
   font-size: 1.05rem;
   color: var(--text-primary);
   font-weight: 700;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
 }
 
 .progressDesc {
@@ -151,7 +148,7 @@
   background: var(--bg-main);
   border: 1px solid var(--border-color);
   color: var(--text-secondary);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -176,18 +173,18 @@
 .versionLabel {
   font-size: 0.78rem;
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  text-transform: none;
+  letter-spacing: 0;
   font-weight: 700;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
 }
 
 .commitBadge {
   padding: 0.2rem 0.5rem;
-  background: rgba(255, 0, 255, 0.08);
+  background: var(--surface-muted);
   border: 1px solid var(--primary);
   font-size: 0.75rem;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   color: var(--primary);
   font-weight: 700;
 }
@@ -197,7 +194,7 @@
   background: var(--bg-main);
   border: 1px solid var(--border-color);
   font-size: 0.75rem;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   color: var(--text-secondary);
 }
 
@@ -211,7 +208,7 @@
 .commitDate {
   font-size: 0.75rem;
   color: var(--text-muted);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
 }
 
 /* Status Cards & Banners */
@@ -225,8 +222,8 @@
 }
 
 .serverDeployCard {
-  background: rgba(59, 130, 246, 0.08);
-  border: 1px solid rgba(59, 130, 246, 0.25);
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
   padding: 1.1rem;
   display: flex;
   align-items: flex-start;
@@ -254,7 +251,7 @@
 }
 
 .changelogHash {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   color: var(--neon-cyan);
   font-weight: 700;
   font-size: 0.75rem;
@@ -265,22 +262,20 @@
   padding: 0.7rem 1.2rem;
   background: var(--status-success);
   border: 1px solid var(--status-success);
-  color: #000;
+  color: var(--on-fill);
   font-size: 0.88rem;
   font-weight: 800;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  box-shadow: 0 0 16px var(--status-success-glow);
   transition: var(--transition-fast);
 }
 
 .btnPrimary:hover {
   filter: brightness(1.15);
-  box-shadow: 0 0 24px var(--status-success-glow);
 }
 
 .uptodateCard {
@@ -298,7 +293,7 @@
   padding: 0.45rem 0.85rem;
   font-size: 0.78rem;
   color: var(--text-primary);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   cursor: pointer;
   font-weight: 600;
   transition: var(--transition-fast);
@@ -320,7 +315,7 @@
   border: 1px solid var(--status-error);
   color: var(--status-error);
   font-size: 0.8rem;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   line-height: 1.4;
 }
 
@@ -340,7 +335,7 @@
   padding: 0.45rem 0.85rem;
   font-size: 0.78rem;
   color: var(--text-secondary);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -359,7 +354,7 @@
   padding: 0.5rem 1.25rem;
   font-size: 0.82rem;
   color: var(--text-primary);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-weight: 700;
   cursor: pointer;
   transition: var(--transition-fast);
@@ -368,3 +363,13 @@
 .closeFooterBtn:hover {
   border-color: var(--text-primary);
 }
+
+/* --- Studio Utility overrides ------------------------------------------------ */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 0; }
+.title { font: 700 24px/1.5 var(--font-sans); color: var(--ink); text-transform: none; letter-spacing: 0; }
+.subtitle, .progressDesc, .commitDate { color: var(--ink-muted); }
+.btnPrimary, .restartBtn { background: var(--accent); color: var(--on-accent); border: none; font-weight: 700; }
+.checkBtn, .closeFooterBtn, .closeBtn { background: transparent; border: 2px solid var(--ink); color: var(--ink); font-weight: 700; }
+.errorBanner { background: var(--error-soft); border: 1px solid var(--error); color: var(--error); }
+.branchBadge, .commitBadge, .reconnectBadge { background: var(--fill-periwinkle); color: var(--on-fill); border: none; font: 700 14px/1.5 var(--font-sans); padding: .14em .85em; text-transform: none; letter-spacing: 0; }
+.changelogBox, .versionCard, .uptodateCard, .availableCard, .checkingCard, .serverDeployCard { background: var(--surface-muted); border: none; }

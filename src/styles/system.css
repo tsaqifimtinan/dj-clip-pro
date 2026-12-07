@@ -1,0 +1,271 @@
+/* ==========================================================================
+   STUDIO UTILITY — Step 02 / Step 03 / modals / menus / progress / states
+   Loaded after shell.css. Tokens only.
+   ========================================================================== */
+
+/* --- Buttons --------------------------------------------------------------- */
+/* Default button = secondary. The one filled accent per view is set below. */
+.glowing-btn,
+.toolbar-action-btn,
+.studio-btn-cancel,
+.btn-confirm-cancel,
+.clip-dl-btn,
+.copy-title-btn {
+  background: transparent;
+  border: 2px solid var(--ink);
+  color: var(--ink);
+  font: 700 16px/1.5 var(--font-sans) !important;
+  letter-spacing: 0;
+  text-transform: none;
+  padding: 6px var(--space-30);
+  border-radius: 0;
+  opacity: 1;
+}
+.toolbar-action-btn,
+.copy-title-btn { font-size: 14px !important; padding: var(--space-5) var(--space-10); }
+.glowing-btn:hover:not(:disabled),
+.toolbar-action-btn:hover:not(:disabled),
+.studio-btn-cancel:hover:not(:disabled),
+.btn-confirm-cancel:hover:not(:disabled),
+.clip-dl-btn:hover:not(:disabled),
+.copy-title-btn:hover:not(:disabled) {
+  background: transparent;
+  border: 2px solid var(--ink) !important;
+  color: var(--ink);
+  opacity: .8;
+}
+.glowing-btn:disabled,
+.toolbar-action-btn:disabled,
+.clip-dl-btn:disabled {
+  background: transparent;
+  border-color: var(--ink-muted);
+  color: var(--ink-muted);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+/* Primary (accent fill): Step 01 Hack Clips (shell.css) and Step 03 render CTA */
+.big-render-cta,
+.big-render-cta:hover:not(:disabled) {
+  background: var(--accent);
+  border: none !important;
+  color: var(--on-accent);
+  font: 700 20px/1.5 var(--font-sans) !important;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.big-render-cta:hover:not(:disabled) { opacity: .85; }
+.big-render-cta:disabled { background: var(--surface-muted); color: var(--ink-muted); opacity: 1; }
+
+/* Destructive = secondary with error border/text */
+.btn-confirm-purge,
+.studio-btn-cancel-render,
+.active-video-close-btn {
+  background: transparent;
+  border: 2px solid var(--error) !important;
+  color: var(--error);
+  font: 700 16px/1.5 var(--font-sans);
+  padding: 6px var(--space-30);
+}
+.btn-confirm-purge:hover,
+.studio-btn-cancel-render:hover,
+.active-video-close-btn:hover { background: var(--error-soft); color: var(--error); opacity: 1; }
+.active-video-close-btn { padding: 6px var(--space-10); }
+
+/* --- Teaser cards: clips list --------------------------------------------- */
+/* Breakpoints follow the space the list actually has (it sits beside the
+   player), so 36em/80em are container widths, not viewport widths. */
+.clips-list-host, :has(> .clips-list) { container-type: inline-size; }
+.clips-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-30) var(--gutter);
+  align-items: start;
+}
+@container (min-width: 36em) { .clips-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (min-width: 80em) { .clips-list { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* the opened card shows quotes, suggestions and downloads: give it the full row */
+.clips-list > .clip-card.active { grid-column: 1 / -1; }
+.clips-list > :not(.clip-card) { grid-column: 1 / -1; }
+/* card internals are inline flex rows; let them wrap inside the column */
+.clip-card, .clip-card * { min-width: 0; }
+.clip-card [style*="display: flex"], .clip-card .clip-header { flex-wrap: wrap; }
+
+.clip-card,
+.history-entry-card,
+.studio-render-history-card,
+.source-prep-card,
+.raw-download-progress-card,
+.clip-download-progress-card {
+  background: var(--surface) !important;
+  border: none !important;
+  border-radius: 0;
+  padding: var(--space-20);
+}
+.clip-card { display: flex; flex-direction: column; gap: var(--space-10); cursor: pointer; background: var(--surface-muted) !important; }
+.clip-card:hover,
+.history-entry-card:hover { border: none !important; opacity: .9; }
+.clip-card.active,
+.clip-card.active:hover { background: var(--surface-muted) !important; border: none !important; outline: 2px solid var(--ink); outline-offset: -2px; opacity: 1; }
+.clip-card .glowing-btn svg,
+.active-video-actions .glowing-btn svg { fill: none; stroke: currentColor; }
+.active-video-actions .glowing-btn { background: transparent !important; color: var(--ink) !important; border: 2px solid var(--ink) !important; }
+
+.clip-title { font: 700 16px/1.5 var(--font-sans); color: var(--ink); text-transform: none; letter-spacing: 0; }
+@media (min-width: 1024px) { .clip-title { font-size: 20px; } }
+
+/* CategoryTag (label-14 on a fill) */
+.score-badge,
+.virality-mini-badge,
+.timestamp-pill,
+.studio-tag,
+.group-badge,
+.meta-badge,
+.pill-badge,
+.success-badge,
+.status-pill,
+.hw-status-pill,
+.hw-item-badge,
+.hw-trigger-badge,
+.queue-generating-pill,
+.bgm-status-tag,
+.ai-subphase-pill,
+.trimmer-limit-pill,
+.slider-val-badge,
+.player-time-badge,
+.studio-icon-badge,
+.pro-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: .14em .85em;
+  background: var(--fill-periwinkle) !important;
+  color: var(--on-fill) !important;
+  border: none !important;
+  border-radius: 0 !important;
+  font: 700 14px/1.5 var(--font-sans) !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+.score-badge *, .virality-mini-badge *, .status-pill *, .queue-generating-pill *, .success-badge * { color: var(--on-fill) !important; }
+/* status colours (text/icon inside the tag is kept, never colour alone) */
+.success-badge,
+.hw-status-pill.ready,
+.status-pill.pill-active { background: var(--fill-malachite) !important; }
+.hw-status-pill.unavailable { background: var(--error-soft) !important; color: var(--error) !important; }
+.queue-generating-pill,
+.ai-subphase-pill { background: var(--fill-antarctica) !important; }
+.timestamp-pill { background: var(--fill-lavender) !important; }
+.score-badge.score-high, .virality-mini-badge.score-high { background: var(--fill-tangerine) !important; }
+.score-badge.score-medium, .virality-mini-badge.score-mid { background: var(--fill-antarctica) !important; }
+.score-badge.score-low, .virality-mini-badge.score-low { background: var(--fill-malachite) !important; }
+.queue-pulse-dot { background: var(--on-fill) !important; }
+
+/* --- Progress: 8px flat bar ----------------------------------------------- */
+.progress-track,
+.step-mini-bar-track {
+  height: 8px !important;
+  background: var(--surface-muted) !important;
+  border: none !important;
+  border-radius: 0 !important;
+  overflow: hidden;
+}
+.progress-fill-bar,
+.step-mini-bar-fill {
+  height: 100% !important;
+  background: var(--accent) !important;
+  border-radius: 0 !important;
+}
+.step-percentage,
+.progress-card-meta,
+.progress-card-eta { color: var(--ink); }
+.progress-card-title { font: 700 16px/1.5 var(--font-sans); color: var(--ink); }
+
+/* --- Modals / overlays ----------------------------------------------------- */
+.modal-backdrop,
+.custom-confirm-modal-overlay {
+  background: var(--overlay) !important;
+}
+.studio-modal-card,
+.custom-confirm-modal-card {
+  background: var(--surface);
+  border: 1px solid var(--line) !important;
+  border-radius: 0;
+}
+.studio-modal-header,
+.studio-modal-footer,
+.studio-bottom-action-bar { background: var(--surface); border-color: var(--line); }
+.confirm-modal-title { font: 700 24px/1.5 var(--font-sans); color: var(--ink); text-transform: none; letter-spacing: 0; }
+.confirm-modal-desc { font: 400 16px/1.5 var(--font-sans); color: var(--ink-muted); }
+.confirm-modal-icon-wrap { background: var(--error-soft); color: var(--error); border: none; }
+.confirm-modal-actions { gap: var(--space-10); }
+
+/* --- Menus / dropdowns ----------------------------------------------------- */
+.timestamp-dropdown-menu,
+.hw-dropdown-menu {
+  background: var(--surface) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 0;
+}
+.timestamp-menu-item,
+.hw-dropdown-item {
+  background: transparent;
+  color: var(--ink);
+  border: none;
+  font: 400 16px/1.5 var(--font-sans);
+}
+.timestamp-menu-item:hover,
+.hw-dropdown-item:hover { background: var(--surface-muted); color: var(--ink); }
+
+/* --- Toast ----------------------------------------------------------------- */
+.toast-msg {
+  background: var(--surface) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--ink) !important;
+  font: 400 16px/1.5 var(--font-sans);
+}
+.toast-close-btn { background: transparent; border: none; color: var(--ink-muted); }
+.toast-close-btn:hover { color: var(--ink); background: transparent; }
+
+/* --- Empty + error states -------------------------------------------------- */
+.timestamp-menu-empty-notice,
+.clips-list > div:not(.clip-card) { color: var(--ink-muted); font: 400 16px/1.5 var(--font-sans); }
+
+/* --- Players: style only the frame around them ---------------------------- */
+.sticky-player-panel,
+.video-wrapper,
+.studio-player-controls-card,
+.trimmer-video-controls-bar,
+.preview-header-bar,
+.preview-clip-picker-bar {
+  background: var(--surface);
+  border: none;
+  border-radius: 0;
+}
+
+/* --- Step 02 active-video banner ------------------------------------------ */
+.active-video-banner {
+  background: var(--surface);
+  border: none;
+  border-left: 4px solid var(--ink);
+  padding: var(--space-10) var(--space-20);
+}
+.studio-tab-preview-title { color: var(--ink-muted); font: 400 14px/1.5 var(--font-sans); }
+.studio-tab-preview-name { color: var(--ink); font: 700 16px/1.5 var(--font-sans); }
+.studio-tab-preview-count { color: var(--ink-muted); font: 400 14px/1.5 var(--font-sans); }
+
+/* --- Studio cards / options ------------------------------------------------ */
+.studio-card-group,
+.caption-style-card,
+.aspect-card-btn {
+  background: var(--surface-muted);
+  border: 2px solid transparent;
+  border-radius: 0;
+}
+/* caption-style picker cards show samples of the rendered caption look: keep a video-black frame */
+.caption-style-card { background: var(--on-fill) !important; }
+.caption-style-card .caption-style-sub { color: var(--on-accent); }
+.caption-style-card.active,
+.aspect-card-btn.active { border-color: var(--ink); background: var(--surface-muted); }
+.toggle-pill-group,
+.framing-pills { gap: 0; }

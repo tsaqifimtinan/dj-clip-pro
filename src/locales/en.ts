@@ -173,6 +173,18 @@ export const en = {
     downloadingRawClip: "Slicing clip...",
     downloadedRawClip: "Downloaded",
     downloadRawClipTooltip: "Download clean 1080p clip segment without crop or subtitles",
+    downloadAllZip: (count: number, ratio: string) => `Download all ${ratio} (.zip) · ${count}`,
+    downloadMarkedZip: (count: number, ratio: string) => `Download marked ${ratio} (.zip) · ${count}`,
+    downloadZipTooltip: (ratio: string): string => ratio === '9:16'
+      ? "Vertical 1080x1920 (center crop), sliced on the server and zipped together"
+      : "Landscape in the source frame and resolution, sliced on the server and zipped together",
+    batchDownloadUnavailable: "Uploaded files are cut in the browser. Use the per-clip download buttons.",
+    batchDownloadProgress: (done: number, total: number) => `Slicing ${done} / ${total} clips...`,
+    batchDownloadSummary: (ok: number, total: number) => `${ok} of ${total} clips succeeded. ZIP downloading.`,
+    batchDownloadFailedCount: (n: number) => `${n} failed`,
+    batchDownloadCancel: "Cancel",
+    batchDownloadCancelled: "Batch download cancelled",
+    batchDownloadFailed: "Batch download failed",
     adjustDuration: "Adjust duration",
     adjustDurationTooltip: "Adjust the clip start and end timestamps",
     videoSummary: "Video summary",

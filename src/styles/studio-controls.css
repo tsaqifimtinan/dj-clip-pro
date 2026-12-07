@@ -11,8 +11,8 @@
   align-items: center;
   gap: 1rem;
   padding: 1rem 1.25rem;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1.5px dashed rgba(255, 255, 255, 0.15);
+  background: var(--surface-muted);
+  border: 1.5px dashed var(--line);
   border-radius: 0;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -23,17 +23,15 @@
 
 .bgm-dropzone:hover,
 .bgm-upload-dropzone:hover {
-  background: rgba(168, 85, 247, 0.06);
-  border-color: rgba(168, 85, 247, 0.45);
-  box-shadow: 0 0 16px rgba(168, 85, 247, 0.15);
+  background: var(--surface-muted);
+  border-color: var(--line);
 }
 
 .bgm-dropzone.drag-over,
 .bgm-upload-dropzone.drag-over {
-  background: rgba(168, 85, 247, 0.14) !important;
-  border-color: #c084fc !important;
+  background: var(--surface-muted) !important;
+  border-color: var(--line) !important;
   border-style: solid !important;
-  box-shadow: 0 0 24px rgba(168, 85, 247, 0.35) !important;
   transform: scale(1.008);
 }
 
@@ -51,7 +49,7 @@
 .dropzone-main-text {
   font-size: 0.86rem;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--ink);
 }
 
 .dropzone-sub-text {
@@ -64,8 +62,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 0.7rem 0.9rem;
-  background: rgba(168, 85, 247, 0.08);
-  border: 1px solid rgba(168, 85, 247, 0.25);
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
   border-radius: 0;
   gap: 0.8rem;
 }
@@ -93,7 +91,7 @@
 .bgm-filename {
   font-size: 0.82rem;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -101,7 +99,7 @@
 
 .bgm-status-tag {
   font-size: 0.68rem;
-  color: #10b981;
+  color: var(--ink);
   font-weight: 600;
 }
 
@@ -113,9 +111,9 @@
 }
 
 .bgm-preview-btn {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: #ffffff;
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+  color: var(--ink);
   font-size: 0.82rem;
   width: 30px;
   height: 30px;
@@ -130,13 +128,12 @@
 .bgm-preview-btn:hover {
   background: var(--primary);
   border-color: var(--primary);
-  box-shadow: 0 0 10px var(--primary-glow);
 }
 
 .bgm-remove-btn {
-  background: rgba(239, 68, 68, 0.12);
-  border: 1px solid rgba(239, 68, 68, 0.3);
-  color: #ef4444;
+  background: var(--error-soft);
+  border: 1px solid var(--error);
+  color: var(--error);
   font-size: 0.82rem;
   width: 30px;
   height: 30px;
@@ -149,9 +146,9 @@
 }
 
 .bgm-remove-btn:hover {
-  background: rgba(239, 68, 68, 0.25);
-  border-color: #ef4444;
-  color: #ffffff;
+  background: var(--error-soft);
+  border-color: var(--error);
+  color: var(--ink);
 }
 
 .bgm-hint-text {
@@ -228,8 +225,8 @@
 }
 
 .hook-banner-preview-box {
-  background: #060608;
-  border: 1px solid #201e2c;
+  background: var(--page);
+  border: 1px solid var(--line);
   border-radius: 0;
   padding: 0.6rem 0.8rem;
   display: flex;
@@ -265,53 +262,53 @@
   flex-direction: column;
   gap: 0.25rem;
   padding-top: 0.35rem;
-  border-top: 1px solid #201e2c;
+  border-top: 1px solid var(--line);
 }
 
 .hook-combined-result .combined-label {
   font-size: 0.7rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--primary);
 }
 
 .hook-combined-result .combined-text {
   font-size: 0.82rem;
   font-weight: 600;
-  color: #ffffff;
+  color: var(--ink);
   line-height: 1.35;
   word-break: break-word;
 }
 
 .pfx-highlight {
-  color: #38bdf8;
+  color: var(--ink);
   font-weight: 800;
 }
 
 .base-highlight {
-  color: #ffffff;
+  color: var(--ink);
   font-weight: 700;
 }
 
 .sfx-highlight {
-  color: #f59e0b;
+  color: var(--ink);
   font-weight: 800;
 }
 
 .ext-highlight {
-  color: #94a3b8;
+  color: var(--ink);
   font-weight: 600;
 }
 
 /* Subtitles Visibility Disabled Styles */
 .subtitles-disabled-notice-box {
-  background: #130a0a;
-  border: 1px solid #451a1a;
+  background: var(--page);
+  border: 1px solid var(--error);
   border-radius: 0;
   padding: 0.55rem 0.8rem;
   font-size: 0.76rem;
-  color: #fca5a5;
+  color: var(--error);
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -328,12 +325,11 @@
 
 /* Filename Option Styles */
 .filename-preview-box {
-  background: #060608;
-  border: 1px solid #201e2c;
+  background: var(--page);
+  border: 1px solid var(--line);
   border-radius: 0;
   padding: 0.7rem 0.85rem;
   margin-top: 0.65rem;
-  box-shadow: none;
 }
 
 .filename-preview-header {
@@ -346,9 +342,9 @@
 .filename-preview-label {
   font-size: 0.72rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #38bdf8;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ink);
 }
 
 .filename-preview-tag {
@@ -356,9 +352,9 @@
   font-weight: 700;
   padding: 0.1rem 0.45rem;
   border-radius: 0;
-  background: #0c0b14;
-  color: #38bdf8;
-  border: 1px solid #1a364d;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
 }
 
 .filename-preview-display {
@@ -366,12 +362,12 @@
   align-items: center;
   gap: 0.45rem;
   padding: 0.45rem 0.65rem;
-  background: #000000;
-  border: 1px solid #201e2c;
+  background: var(--page);
+  border: 1px solid var(--line);
   border-radius: 0;
-  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+  font-family: var(--font-sans);
   font-size: 0.82rem;
-  color: #ffffff;
+  color: var(--ink);
   word-break: break-all;
 }
 

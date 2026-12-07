@@ -176,6 +176,18 @@ export const id: Translations = {
     downloadingRawClip: "Memotong klip...",
     downloadedRawClip: "Terunduh",
     downloadRawClipTooltip: "Unduh potongan klip bersih 1080p tanpa crop atau subtitle",
+    downloadAllZip: (count: number, ratio: string) => `Unduh semua ${ratio} (.zip) · ${count}`,
+    downloadMarkedZip: (count: number, ratio: string) => `Unduh yang ditandai ${ratio} (.zip) · ${count}`,
+    downloadZipTooltip: (ratio: string) => ratio === '9:16'
+      ? "Vertikal 1080x1920 (crop tengah), dipotong di server lalu digabung dalam satu ZIP"
+      : "Lanskap sesuai frame dan resolusi sumber, dipotong di server lalu digabung dalam satu ZIP",
+    batchDownloadUnavailable: "File unggahan dipotong di browser. Gunakan tombol unduh per klip.",
+    batchDownloadProgress: (done: number, total: number) => `Memotong ${done} / ${total} klip...`,
+    batchDownloadSummary: (ok: number, total: number) => `${ok} dari ${total} klip berhasil. ZIP sedang diunduh.`,
+    batchDownloadFailedCount: (n: number) => `${n} gagal`,
+    batchDownloadCancel: "Batal",
+    batchDownloadCancelled: "Unduhan batch dibatalkan",
+    batchDownloadFailed: "Unduhan batch gagal",
     adjustDuration: "Sesuaikan durasi",
     adjustDurationTooltip: "Sesuaikan timestamp mulai dan selesai klip",
     videoSummary: "Ringkasan video",

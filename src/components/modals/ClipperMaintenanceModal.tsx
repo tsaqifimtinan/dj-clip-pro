@@ -20,9 +20,8 @@ export const ClipperMaintenanceModal: React.FC<ClipperMaintenanceModalProps> = (
         className="custom-confirm-modal-card"
         style={{
           maxWidth: '520px',
-          background: '#0a0910',
-          border: '1.5px solid #d946ef',
-          boxShadow: '0 0 35px rgba(217, 70, 239, 0.35)',
+          background: 'var(--page)',
+          border: '1.5px solid var(--ink)',
           textAlign: 'left',
         }}
       >
@@ -31,7 +30,7 @@ export const ClipperMaintenanceModal: React.FC<ClipperMaintenanceModalProps> = (
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            borderBottom: '1px solid #272238',
+            borderBottom: '1px solid var(--line)',
             paddingBottom: '0.75rem',
             marginBottom: '1rem',
           }}
@@ -40,11 +39,11 @@ export const ClipperMaintenanceModal: React.FC<ClipperMaintenanceModalProps> = (
             <Wrench size={18} color="#d946ef" />
             <span
               style={{
-                fontFamily: 'var(--font-mono)',
+                fontFamily: 'var(--font-sans)',
                 fontWeight: 800,
                 fontSize: '0.9rem',
-                color: '#fff',
-                letterSpacing: '0.04em',
+                color: 'var(--ink)',
+                letterSpacing: 0,
               }}
             >
               FITUR SEDANG DALAM PERBAIKAN
@@ -66,18 +65,18 @@ export const ClipperMaintenanceModal: React.FC<ClipperMaintenanceModalProps> = (
           </button>
         </div>
 
-        <p style={{ color: '#cbd5e1', fontSize: '0.86rem', lineHeight: 1.6, marginBottom: '1rem' }}>
+        <p style={{ color: 'var(--ink)', fontSize: '0.86rem', lineHeight: 1.6, marginBottom: '1rem' }}>
           Fitur Auto Clipper saat ini sedang dalam proses perbaikan dan pemeliharaan sistem. silahkan gunakan versi lokal untuk mengakses fitur ini.
         </p>
 
         <div
           style={{
             padding: '0.75rem 0.9rem',
-            background: 'rgba(217, 70, 239, 0.08)',
-            border: '1px solid rgba(217, 70, 239, 0.25)',
+            background: 'var(--surface-muted)',
+            border: '1px solid var(--line)',
             marginBottom: '1.25rem',
             fontSize: '0.82rem',
-            color: '#f1f5f9',
+            color: 'var(--ink)',
             lineHeight: 1.5,
           }}
         >
@@ -96,7 +95,7 @@ export const ClipperMaintenanceModal: React.FC<ClipperMaintenanceModalProps> = (
               padding: '0.55rem 1.25rem',
               fontSize: '0.82rem',
               background: 'var(--primary)',
-              color: '#000',
+              color: 'var(--on-fill)',
               fontWeight: 700,
             }}
           >

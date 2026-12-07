@@ -18,6 +18,7 @@ import { GlobalClearModal } from './components/modals/GlobalClearModal';
 import { useSourceForm } from './hooks/useSourceForm';
 import { useVideoPlayer } from './hooks/useVideoPlayer';
 import { useRawDownload } from './hooks/useRawDownload';
+import { useBatchDownload } from './hooks/useBatchDownload';
 import { useHistory } from './hooks/useHistory';
 import { useClipActions } from './hooks/useClipActions';
 import { useClipFilters } from './hooks/useClipFilters';
@@ -262,6 +263,16 @@ export default function App() {
     t,
   });
 
+  // "Download All (.zip)" batch job hook
+  const batchDownload = useBatchDownload({
+    result,
+    url: form.url,
+    browserOnly: form.sourceMode === 'upload' && Boolean(form.uploadedVideoFile),
+    setToastMessage,
+    setError: analysis.setError,
+    t,
+  });
+
   // Clip actions & clipboard / exports hook
   const clipActions = useClipActions({
     result,
@@ -485,6 +496,7 @@ export default function App() {
           stopTracking={player.stopTracking}
           playClip={player.playClip}
           {...rawDownload}
+          {...batchDownload}
           {...clipFilters}
           {...clipActions}
           subtitlesSource={form.subtitlesSource}

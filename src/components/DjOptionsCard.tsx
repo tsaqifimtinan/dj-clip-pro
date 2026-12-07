@@ -2,13 +2,6 @@ import React from 'react';
 import type { AnalysisMode, DjOptions } from '../types';
 import { MAX_CLIP_LEN_SEC, normalizeDjOptions } from '../utils/djOptions';
 
-const card: React.CSSProperties = {
-  display: 'flex', flexDirection: 'column', gap: '1rem', padding: '1.25rem', borderRadius: 0,
-  background: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--border-color)',
-};
-const label: React.CSSProperties = { fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-secondary)' };
-const hint: React.CSSProperties = { fontSize: '0.72rem', color: 'var(--text-muted)', lineHeight: 1.4 };
-
 export const AnalysisModeSwitch: React.FC<{
   mode: AnalysisMode;
   setMode: (m: AnalysisMode) => void;
@@ -50,25 +43,25 @@ export const DjOptionsCard: React.FC<{
     },
   });
   return (
-    <div style={card} id="dj-options-card">
-      <h3 style={{ fontSize: '0.9rem', color: 'var(--secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
+    <div className="dj-options-card" id="dj-options-card">
+      <h3 className="dj-options-title">
         DJ Set Options
       </h3>
-      <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap' }}>
-        <label style={{ ...label, display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+      <div className="dj-options-fields">
+        <label className="dj-options-label">
           Min length (s)
-          <input type="number" min={5} max={MAX_CLIP_LEN_SEC} key={`min_len-${rev}`} {...field('min_len')} disabled={disabled} className="form-input" style={{ width: '110px', padding: '0.5rem 0.75rem' }} />
+          <input type="number" min={5} max={MAX_CLIP_LEN_SEC} key={`min_len-${rev}`} {...field('min_len')} disabled={disabled} className="form-input dj-options-input" />
         </label>
-        <label style={{ ...label, display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+        <label className="dj-options-label">
           Max length (s)
-          <input type="number" min={5} max={MAX_CLIP_LEN_SEC} key={`max_len-${rev}`} {...field('max_len')} disabled={disabled} className="form-input" style={{ width: '110px', padding: '0.5rem 0.75rem' }} />
+          <input type="number" min={5} max={MAX_CLIP_LEN_SEC} key={`max_len-${rev}`} {...field('max_len')} disabled={disabled} className="form-input dj-options-input" />
         </label>
-        <label style={{ ...label, display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+        <label className="dj-options-label">
           Max clips
-          <input type="number" min={1} max={50} key={`max_clips-${rev}`} {...field('max_clips')} disabled={disabled} className="form-input" style={{ width: '110px', padding: '0.5rem 0.75rem' }} />
+          <input type="number" min={1} max={50} key={`max_clips-${rev}`} {...field('max_clips')} disabled={disabled} className="form-input dj-options-input" />
         </label>
       </div>
-      <label style={{ ...label, display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+      <label className="dj-options-label dj-options-check">
         <input
           type="checkbox"
           checked={options.snap_to_bar}
@@ -77,7 +70,7 @@ export const DjOptionsCard: React.FC<{
         />
         Snap clip edges to the bar grid
       </label>
-      <span style={hint}>
+      <span className="dj-options-hint">
         Audio-only detection of drops, build-ups and peaks. No API key needed. Renders use no captions or face tracking.
       </span>
     </div>

@@ -1,5 +1,5 @@
 .clip-card {
-  background: #0a0a0f !important;
+  background: var(--page) !important;
   border: 1px solid var(--border-color) !important;
   border-radius: 0;
   padding: 1.25rem;
@@ -11,18 +11,16 @@
 }
 
 .clip-card:hover {
-  background: #0f0e16 !important;
-  border-color: rgba(255, 0, 255, 0.35) !important;
+  background: var(--surface) !important;
+  border-color: var(--line) !important;
 }
 
 .clip-card.active {
-  background: #130f1c !important;
-  border-color: #ff00ff !important;
-  box-shadow: 0 0 10px rgba(255, 0, 255, 0.2) !important;
+  background: var(--fill-lavender) !important;
+  border-color: var(--ink) !important;
 }
 
 .clip-card.active * {
-  text-shadow: none !important;
 }
 
 .clip-header {
@@ -38,7 +36,7 @@
   font-family: var(--font-sans);
   font-weight: 500;
   line-height: 1.4;
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
 }
 
 /* Virality Score Badge (Tiered Colors: Bright Fire Orange, Neon Blue, Neon Green) */
@@ -51,33 +49,30 @@
   border-radius: 0;
   font-size: 0.82rem;
   font-weight: 600;
-  font-family: var(--font-mono);
-  letter-spacing: 0.02em;
+  font-family: var(--font-sans);
+  letter-spacing: 0;
   white-space: nowrap;
 }
 
 /* 1. Paling Viral (Super Viral / High): Hijau Neon Terang */
 .score-high {
-  background: rgba(0, 255, 102, 0.14) !important;
-  color: #00ff66 !important;
-  border: 1.5px solid #00ff66 !important;
-  box-shadow: 0 0 10px rgba(0, 255, 102, 0.45);
+  background: var(--surface-muted) !important;
+  color: var(--ink) !important;
+  border: 1.5px solid var(--line) !important;
 }
 
 /* 2. Yang Sedang (Medium / Average): Biru Neon */
 .score-medium {
-  background: rgba(0, 240, 255, 0.14) !important;
-  color: #00f0ff !important;
-  border: 1.5px solid #00f0ff !important;
-  box-shadow: 0 0 10px rgba(0, 240, 255, 0.45);
+  background: var(--surface-muted) !important;
+  color: var(--ink) !important;
+  border: 1.5px solid var(--line) !important;
 }
 
 /* 3. Yang Jelek (Low / Poor): Merah Terang */
 .score-low {
-  background: rgba(255, 30, 39, 0.14) !important;
-  color: #ff1e27 !important;
-  border: 1.5px solid #ff1e27 !important;
-  box-shadow: 0 0 10px rgba(255, 30, 39, 0.45);
+  background: var(--error-soft) !important;
+  color: var(--error) !important;
+  border: 1.5px solid var(--error) !important;
 }
 
 .score-meta {
@@ -87,14 +82,14 @@
   font-size: 0.82rem;
   color: var(--text-secondary);
   font-weight: 500;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
 }
 
 .timestamp-pill {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface-muted);
   padding: 0.15rem 0.5rem;
   border-radius: 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   color: var(--primary);
   font-weight: 600;
 }
@@ -120,7 +115,7 @@
   font-style: italic;
   font-family: var(--font-sans);
   font-weight: 400;
-  color: rgba(245, 245, 247, 0.85);
+  color: var(--ink);
   line-height: 1.45;
 }
 
@@ -128,10 +123,10 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  background: rgba(255, 255, 255, 0.015);
+  background: var(--surface-muted);
   border-radius: 0;
   padding: 0.6rem 0.8rem;
-  border: 1px solid rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
   margin-top: 0.75rem;
 }
 
@@ -147,14 +142,14 @@
 
 .suggestion-label {
   font-weight: 600;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 0.78rem;
   color: var(--text-muted);
   white-space: nowrap;
 }
 
 .suggestion-value {
-  color: rgba(245, 245, 247, 0.9);
+  color: var(--ink);
   font-family: var(--font-sans);
   font-weight: 400;
   word-break: break-word;
@@ -178,7 +173,7 @@
 
 .copy-mini-btn:hover {
   color: var(--primary);
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--surface-muted);
   opacity: 1;
 }
 
@@ -186,11 +181,11 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--surface-muted);
   border: 1px solid var(--border-color);
   border-radius: 0;
   padding: 0.15rem 0.45rem;
-  font-family: monospace;
+  font-family: var(--font-sans);
   font-size: 0.78rem;
   color: var(--text-primary);
   cursor: pointer;
@@ -198,8 +193,8 @@
 }
 
 .timestamp-pill:hover {
-  background: rgba(255, 94, 58, 0.12);
-  border-color: rgba(255, 94, 58, 0.4);
+  background: var(--error-soft);
+  border-color: var(--error);
   color: var(--secondary);
 }
 
@@ -208,24 +203,22 @@
   top: calc(100% + 6px);
   min-width: 290px;
   max-width: 340px;
-  background: #0a0a0f;
-  border: 1px solid #00f0ff;
+  background: var(--page);
+  border: 1px solid var(--line);
   border-radius: 0;
   padding: 0.5rem;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.85), 0 0 16px rgba(0, 240, 255, 0.25);
   z-index: 9999;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  backdrop-filter: blur(16px);
   text-align: left;
   animation: fadeIn 0.15s ease-out;
 }
 
 .timestamp-scope-selector {
   display: flex;
-  background: #060608;
-  border: 1px solid #201e2c;
+  background: var(--page);
+  border: 1px solid var(--line);
   border-radius: 0;
   padding: 3px;
   gap: 4px;
@@ -252,21 +245,19 @@
 
 .timestamp-scope-btn:hover {
   color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface-muted);
 }
 
 .timestamp-scope-btn.active {
-  background: rgba(0, 240, 255, 0.15);
-  border-color: #00f0ff;
-  color: #00f0ff;
-  box-shadow: 0 2px 8px rgba(0, 240, 255, 0.25);
+  background: var(--surface-muted);
+  border-color: var(--line);
+  color: var(--ink);
 }
 
 .timestamp-scope-btn.active.scope-marked {
-  background: rgba(168, 85, 247, 0.18);
-  border-color: rgba(168, 85, 247, 0.5);
-  color: #c084fc;
-  box-shadow: 0 2px 8px rgba(168, 85, 247, 0.2);
+  background: var(--surface-muted);
+  border-color: var(--line);
+  color: var(--ink);
 }
 
 .timestamp-scope-count {
@@ -274,25 +265,25 @@
   font-weight: 700;
   padding: 1px 6px;
   border-radius: 0;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--surface-muted);
   color: inherit;
 }
 
 .timestamp-scope-btn.active .timestamp-scope-count {
-  background: rgba(0, 240, 255, 0.3);
-  color: #fff;
+  background: var(--surface-muted);
+  color: var(--ink);
 }
 
 .timestamp-scope-btn.active.scope-marked .timestamp-scope-count {
-  background: rgba(168, 85, 247, 0.3);
-  color: #fff;
+  background: var(--surface-muted);
+  color: var(--ink);
 }
 
 .timestamp-menu-empty-notice {
   font-size: 0.72rem;
-  color: #fbbf24;
-  background: rgba(245, 158, 11, 0.1);
-  border: 1px dashed rgba(245, 158, 11, 0.3);
+  color: var(--ink);
+  background: var(--surface-muted);
+  border: 1px dashed var(--line);
   border-radius: 0;
   padding: 0.4rem 0.6rem;
   margin-bottom: 0.25rem;
@@ -316,7 +307,7 @@
 }
 
 .timestamp-menu-item:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--surface-muted);
 }
 
 /* Clips Toolbar Action Buttons (Saturated Neon Theme, Boxed Borders) */
@@ -325,13 +316,13 @@
   align-items: center;
   gap: 0.35rem;
   padding: 0.28rem 0.65rem;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 0.76rem;
   font-weight: 700;
   border-radius: 0;
   cursor: pointer;
   transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
   white-space: nowrap;
   outline: none;
 }
@@ -346,72 +337,82 @@
 
 /* 1. Copy Timestamps: Bright Neon Cyan / Electric Blue */
 .toolbar-btn-timestamps {
-  background: rgba(0, 240, 255, 0.08);
-  border: 1.5px solid #00f0ff;
-  color: #00f0ff;
-  box-shadow: 0 0 6px rgba(0, 240, 255, 0.18);
+  background: var(--surface-muted);
+  border: 1.5px solid var(--line);
+  color: var(--ink);
 }
 
 .toolbar-btn-timestamps:hover {
-  background: rgba(0, 240, 255, 0.22);
-  border-color: #00f0ff;
-  color: #ffffff;
-  box-shadow: 0 0 14px rgba(0, 240, 255, 0.55);
+  background: var(--surface-muted);
+  border-color: var(--line);
+  color: var(--ink);
 }
 
 /* 2. Copy All Markdown: Bright Neon Magenta / Fuchsia */
 .toolbar-btn-copy-md {
-  background: rgba(255, 0, 160, 0.08);
-  border: 1.5px solid #ff00a0;
-  color: #ff00a0;
-  box-shadow: 0 0 6px rgba(255, 0, 160, 0.18);
+  background: var(--surface-muted);
+  border: 1.5px solid var(--ink);
+  color: var(--link);
 }
 
 .toolbar-btn-copy-md:hover {
-  background: rgba(255, 0, 160, 0.22);
-  border-color: #ff00a0;
-  color: #ffffff;
-  box-shadow: 0 0 14px rgba(255, 0, 160, 0.55);
+  background: var(--surface-muted);
+  border-color: var(--ink);
+  color: var(--ink);
 }
 
 /* 3. Download JSON: Bright Neon Lime / Emerald */
 .toolbar-btn-json {
-  background: rgba(0, 255, 102, 0.08);
-  border: 1.5px solid #00ff66;
-  color: #00ff66;
-  box-shadow: 0 0 6px rgba(0, 255, 102, 0.18);
+  background: var(--surface-muted);
+  border: 1.5px solid var(--line);
+  color: var(--ink);
 }
 
 .toolbar-btn-json:hover {
-  background: rgba(0, 255, 102, 0.22);
-  border-color: #00ff66;
-  color: #ffffff;
-  box-shadow: 0 0 14px rgba(0, 255, 102, 0.55);
+  background: var(--surface-muted);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+/* Batch ZIP download + its Cancel: Hot Magenta (matches .progress-fill-bar) */
+.toolbar-btn-zip {
+  background: var(--surface-muted);
+  border: 1.5px solid var(--ink);
+  color: var(--link);
+}
+
+.toolbar-btn-zip:hover:not(:disabled) {
+  background: var(--surface-muted);
+  color: var(--ink);
+}
+
+.toolbar-action-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
 }
 
 /* 4. Download SRT: Bright Neon Yellow / Electric Amber */
 .toolbar-btn-srt {
-  background: rgba(255, 234, 0, 0.08);
-  border: 1.5px solid #ffea00;
-  color: #ffea00;
-  box-shadow: 0 0 6px rgba(255, 234, 0, 0.18);
+  background: var(--surface-muted);
+  border: 1.5px solid var(--line);
+  color: var(--ink);
 }
 
 .toolbar-btn-srt:hover {
-  background: rgba(255, 234, 0, 0.22);
-  border-color: #ffea00;
-  color: #ffffff;
-  box-shadow: 0 0 14px rgba(255, 234, 0, 0.55);
+  background: var(--surface-muted);
+  border-color: var(--line);
+  color: var(--ink);
 }
 
 .transcript-box {
-  background: rgba(0, 0, 0, 0.3);
+  background: var(--surface-muted);
   border-radius: 0;
   padding: 1rem;
   font-size: 0.875rem;
   line-height: 1.6;
   color: var(--text-primary);
-  border: 1px solid rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line);
   margin-top: 0.5rem;
   max-height: 150px;
   overflow-y: auto;
@@ -428,7 +429,6 @@
   padding: 0.85rem 1.15rem 0.85rem 1.25rem;
   border-radius: 0;
   font-weight: 600;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 10px rgba(16, 185, 129, 0.2);
   display: flex;
   align-items: center;
   gap: 0.65rem;
@@ -459,8 +459,8 @@
 }
 
 .toast-close-btn:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.15);
+  color: var(--ink);
+  background: var(--surface-muted);
 }
 
 @keyframes slide-in {
@@ -477,11 +477,11 @@
 
 .search-filter-input {
   flex: 1;
-  background: rgba(10, 15, 30, 0.6);
+  background: var(--surface);
 }
 
 .virality-filter-select {
-  background-color: rgba(10, 15, 30, 0.6);
+  background-color: var(--surface);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
@@ -492,7 +492,7 @@
 }
 
 .virality-filter-select option {
-  background-color: #0a0a0f;
+  background-color: var(--page);
   color: var(--text-primary);
 }
 
@@ -503,7 +503,6 @@
 
 .action-link-btn:hover {
   opacity: 1;
-  text-shadow: 0 0 8px currentColor;
 }
 
 /* ----------------------------------------------------------------
@@ -538,10 +537,10 @@
 
 .logo-title {
   font-size: 2.25rem;
-  font-family: var(--font-mono) !important;
+  font-family: var(--font-sans) !important;
   font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: -0.03em;
+  text-transform: none;
+  letter-spacing: 0;
   margin: 0;
   line-height: 1.1;
   display: inline-block;
@@ -552,17 +551,15 @@
   align-items: center;
   gap: 0.3rem;
   font-size: 0.72rem;
-  font-family: var(--font-mono) !important;
+  font-family: var(--font-sans) !important;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  background: linear-gradient(135deg, #ff007a 0%, #7928ca 100%);
-  color: #ffffff !important;
-  -webkit-text-fill-color: #ffffff !important;
+  letter-spacing: 0;
+  text-transform: none;
+  background: var(--accent);
+  color: var(--ink) !important;
   padding: 0.22rem 0.55rem;
   border-radius: 0;
-  box-shadow: 0 0 14px rgba(255, 0, 122, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  border: 1px solid var(--line);
   line-height: 1;
   user-select: none;
   vertical-align: middle;
@@ -570,10 +567,8 @@
 
 .pro-badge-icon {
   display: inline-block;
-  color: #ffd700 !important;
-  -webkit-text-fill-color: #ffd700 !important;
+  color: var(--ink) !important;
   fill: currentColor;
-  filter: drop-shadow(0 0 3px rgba(255, 215, 0, 0.8));
 }
 
 .header-subtitle {
@@ -597,7 +592,6 @@
 
 .nav-link:hover {
   color: var(--primary);
-  text-shadow: 0 0 8px var(--primary-glow);
 }
 
 .form-main-input-row {
@@ -839,11 +833,9 @@
   bottom: 50px;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(8, 11, 20, 0.85);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #ffffff;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
   padding: 8px 20px;
   border-radius: 0;
   font-size: 1rem;
@@ -853,9 +845,7 @@
   pointer-events: none;
   z-index: 10;
   line-height: 1.4;
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
   font-family: 'Inter', sans-serif;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
   animation: fadeInSubtitle 0.25s ease-out;
 }
 
@@ -866,19 +856,17 @@
 
 /* Custom file uploader hover effect */
 label[for="manual-subtitle-file"]:hover {
-  background: rgba(255, 94, 58, 0.08) !important;
+  background: var(--error-soft) !important;
   border-color: var(--secondary) !important;
   color: var(--secondary) !important;
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(255, 94, 58, 0.15);
 }
 
 /* Loading Progress Section Entrance & Visual Glow */
 #loading-progress-section {
   scroll-margin-top: 2.5rem;
   animation: loadingCardEntrance 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), 0 0 30px rgba(168, 85, 247, 0.12);
-  border: 1px solid rgba(168, 85, 247, 0.25);
+  border: 1px solid var(--line);
   transition: border-color 0.4s ease, box-shadow 0.4s ease;
 }
 

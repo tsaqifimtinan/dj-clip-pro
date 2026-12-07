@@ -42,14 +42,13 @@ export const WorkflowTabs: React.FC<WorkflowTabsProps> = ({
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             padding: '0.45rem 0.85rem',
-            background: 'rgba(16, 185, 129, 0.12)',
-            border: '1.5px solid #10b981',
+            background: 'var(--surface-muted)',
+            border: '1.5px solid var(--line)',
             borderRadius: 0,
-            color: '#34d399',
+            color: 'var(--ink)',
             fontSize: '0.74rem',
             fontWeight: 700,
             marginBottom: '0.9rem',
-            boxShadow: '0 0 12px rgba(16, 185, 129, 0.25)',
             gap: '0.6rem',
           }}
         >
@@ -61,18 +60,17 @@ export const WorkflowTabs: React.FC<WorkflowTabsProps> = ({
             type="button"
             onClick={onResetAdminStatus}
             style={{
-              background: 'linear-gradient(135deg, #ef4444, #dc2626)',
-              border: '1px solid #b91c1c',
-              color: '#fff',
+              background: 'var(--error)',
+              border: '1px solid var(--error)',
+              color: 'var(--ink)',
               padding: '0.3rem 0.75rem',
               fontSize: '0.72rem',
               fontWeight: 700,
-              borderRadius: 2,
+              borderRadius: 0,
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '0.35rem',
-              boxShadow: '0 0 8px rgba(239, 68, 68, 0.35)',
             }}
             title="Kembali ke mode user biasa untuk menguji tampilan pemeliharaan"
           >
@@ -94,7 +92,7 @@ export const WorkflowTabs: React.FC<WorkflowTabsProps> = ({
             {result ? <Check size={11} strokeWidth={3} /> : '01'}
           </span>
           <FileVideo size={15} className="workflow-step-icon" />
-          <span className="workflow-step-title">SOURCE</span>
+          <span className="workflow-step-title">Source</span>
         </button>
 
         <div className={`workflow-process-connector ${result ? 'completed' : ''}`} aria-hidden="true">
@@ -131,11 +129,11 @@ export const WorkflowTabs: React.FC<WorkflowTabsProps> = ({
           )}
           <span className="workflow-step-title">
             {loading ? (
-              'ANALYZING...'
+              'Analyzing…'
             ) : result ? (
-              'RECOMMENDED CLIPS'
+              'Recommended Clips'
             ) : (
-              'HISTORY CLIPS'
+              'History Clips'
             )}
           </span>
           {loading ? (
@@ -143,9 +141,9 @@ export const WorkflowTabs: React.FC<WorkflowTabsProps> = ({
               {overallProgress}%
             </span>
           ) : result?.clips ? (
-            <span className="workflow-tab-count">[{result.clips.length}]</span>
+            <span className="workflow-tab-count">{result.clips.length}</span>
           ) : historyCount > 0 ? (
-            <span className="workflow-tab-count">[{historyCount}]</span>
+            <span className="workflow-tab-count">{historyCount}</span>
           ) : null}
         </button>
 
@@ -167,18 +165,18 @@ export const WorkflowTabs: React.FC<WorkflowTabsProps> = ({
         >
           <span className="workflow-step-num">03</span>
           {(!isLocalhost && !isDevUnlocked) ? (
-            <Lock size={14} className="workflow-step-icon" style={{ color: '#d946ef' }} />
+            <Lock size={14} className="workflow-step-icon" />
           ) : (
             <Scissors size={15} className="workflow-step-icon" />
           )}
-          <span className="workflow-step-title">AUTO CLIPPER</span>
+          <span className="workflow-step-title">Auto Clipper</span>
           {(!isLocalhost && !isDevUnlocked) ? (
-            <span className="workflow-tab-count" style={{ background: 'rgba(217, 70, 239, 0.2)', color: '#d946ef', border: '1px solid rgba(217, 70, 239, 0.5)' }}>
-              [OPTIMASI]
+            <span className="workflow-tab-count">
+              Optimasi
             </span>
           ) : markedClipsCount > 0 ? (
             <span className="workflow-tab-count">
-              [{markedClipsCount} READY]
+              {markedClipsCount} ready
             </span>
           ) : null}
         </button>
@@ -267,8 +265,8 @@ export const WorkflowTabs: React.FC<WorkflowTabsProps> = ({
                     padding: '0.4rem 0.95rem',
                     fontSize: '0.78rem',
                     background: (!isLocalhost && !isDevUnlocked) ? 'transparent' : 'var(--primary)',
-                    color: (!isLocalhost && !isDevUnlocked) ? 'var(--text-primary)' : '#000000',
-                    border: (!isLocalhost && !isDevUnlocked) ? '1px solid rgba(217, 70, 239, 0.5)' : undefined,
+                    color: (!isLocalhost && !isDevUnlocked) ? 'var(--text-primary)' : 'var(--on-fill)',
+                    border: (!isLocalhost && !isDevUnlocked) ? '1px solid var(--line)' : undefined,
                     fontWeight: 700,
                     display: 'inline-flex',
                     alignItems: 'center',

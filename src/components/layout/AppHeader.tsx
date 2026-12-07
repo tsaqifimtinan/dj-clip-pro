@@ -63,10 +63,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               <div>
                 <div className="logo-title-row">
                   <span className="prompt-marker">&gt;_</span>
-                  <h1 className="logo-title">DJ CLIP PRO</h1>
+                  <h1 className="logo-title">DJ Clip Pro</h1>
                   <span className="status-dot" title="Online" />
                 </div>
-                <p className="header-subtitle">&gt; {t.header.subtitle}</p>
+                <p className="header-subtitle">{t.header.subtitle}</p>
               </div>
             </div>
             <div className="header-nav">
@@ -82,8 +82,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                   {hasCookies ? (
                     <>
-                      <Check size={12} style={{ color: '#00ff66' }} />
-                      <span style={{ color: '#00ff66' }}>{t.header.cookiesStatusActive}</span>
+                      <Check size={12} />
+                      <span>{t.header.cookiesStatusActive}</span>
                     </>
                   ) : (
                     <>
@@ -91,8 +91,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                         style={{
                           width: 6,
                           height: 6,
-                          borderRadius: '50%',
-                          background: 'var(--text-muted)',
+                          background: 'currentColor',
                           display: 'inline-block',
                         }}
                       />
@@ -136,7 +135,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="header-nav-btn support-btn"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
               >
                 <Heart size={13} /> {t.header.supportProject}
               </a>

@@ -40,17 +40,17 @@ export const GlobalClearModal: React.FC<GlobalClearModalProps> = ({
             margin: '0 0 1.5rem 0',
             padding: '0.85rem 1rem',
             borderRadius: 0,
-            background: 'rgba(255, 255, 255, 0.04)',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
+            background: 'var(--surface-muted)',
+            border: '1px solid var(--line)',
             textAlign: 'left',
             fontSize: '0.78rem',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#4ade80' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--ink)' }}>
             <span>✓</span>
             <strong>{t.studio.confirmModalNotice}</strong>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#38bdf8' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--ink)' }}>
             <span>[SEC]</span>
             <strong>{t.header.confirmModalCookieNotice}</strong>
           </div>
