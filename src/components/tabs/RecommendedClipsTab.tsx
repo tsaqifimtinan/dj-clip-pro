@@ -1551,7 +1551,7 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                             <div
                               key={index}
                               id={`clip-card-${index}`}
-                              className={`clip-card ${isActive ? 'active' : ''}`}
+                              className={`clip-card clip-result ${isActive ? 'active' : ''}`}
                               onClick={() => {
                                 setActiveClip(clip);
                                 setExpandedClipIndex(isExpanded ? null : index);
@@ -1559,7 +1559,7 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                             >
                               {/* Header */}
                               <div className="clip-header">
-                                <div style={{ display: 'flex', alignItems: 'center', marginTop: '0.25rem' }}>
+                                <div className="clip-check">
                                   <input
                                     type="checkbox"
                                     checked={!!markedClips[`${clip.start_time}_${clip.end_time}`]}
@@ -1575,8 +1575,8 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                                     }}
                                   />
                                 </div>
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', flex: 1 }}>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                <div className="clip-heading">
+                                  <div className="clip-title-row">
                                     <span className="clip-title" style={{ color: !!markedClips[`${clip.start_time}_${clip.end_time}`] ? 'var(--secondary)' : 'var(--text-primary)', opacity: 1 }}>
                                       {clip.title}
                                     </span>
@@ -1608,20 +1608,7 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                                           e.stopPropagation();
                                           handleSeek(clip.hook_time!);
                                         }}
-                                        style={{
-                                          display: 'inline-flex',
-                                          alignItems: 'center',
-                                          gap: '2px',
-                                          fontSize: '0.72rem',
-                                          fontWeight: 600,
-                                          color: 'var(--accent)',
-                                          background: 'var(--surface-muted)',
-                                          border: '1px solid var(--line)',
-                                          borderRadius: 0,
-                                          padding: '0.05rem 0.35rem',
-                                          cursor: 'pointer',
-                                          whiteSpace: 'nowrap'
-                                        }}
+                                        className="clip-hook"
                                         title={t.results.hookClickHint}
                                       >
                                         {t.results.hookLabel(formatSeconds(clip.hook_time))}
@@ -1629,10 +1616,10 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                                     )}
                                   </div>
                                 </div>
-                                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.35rem' }}>
+                                <div className="clip-badges">
                                   {clip.kind ? (
                                     // DJ mode: detector score, set tempo and moment type instead of "virality"
-                                    <div className="dj-clip-badges" style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                                    <div className="dj-clip-badges">
                                       <div className={`score-badge ${clip.virality_score >= 85 ? 'score-high' : clip.virality_score >= 70 ? 'score-medium' : 'score-low'}`}>
                                         <span>Score {clip.virality_score}</span>
                                       </div>
@@ -1735,16 +1722,10 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                               )}
 
                               {/* Row 1: Primary Actions (Preview Clip on Left, Download Clip on Right) */}
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.6rem', borderTop: '1px solid var(--line)', paddingTop: '0.75rem', gap: '0.5rem' }}>
+                              <div className="clip-actions">
                                 <button
                                   type="button"
                                   className="glowing-btn"
-                                  style={{
-                                    whiteSpace: 'nowrap',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.35rem'
-                                  }}
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     playClip(clip);
@@ -1762,7 +1743,7 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
 
                                   // ponytail: both ratios share one clipKey state, so one download runs per clip at a time
                                   if (!isDl && !isReady) return (
-                                    <div style={{ display: 'inline-flex', gap: '0.35rem' }}>
+                                    <div className="clip-actions-pair">
                                       {(['16:9', '9:16'] as const).map(ratio => (
                                         <button
                                           key={ratio}
@@ -1809,7 +1790,7 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                               </div>
 
                               {/* Row 2: Secondary Utilities (Adjust Duration, Copy Timestamp, Copy Details, Show Transcript) */}
-                              <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '0.45rem', marginTop: '0.4rem', flexWrap: 'wrap' }}>
+                              <div className="clip-tools">
                                 <button
                                   type="button"
                                   className="form-input"
@@ -1843,7 +1824,7 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                                   {t.results.copyDetails}
                                 </button>
                                 <span
-                                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.74rem', color: 'var(--primary)', fontWeight: 500, cursor: 'pointer', userSelect: 'none', marginLeft: '0.15rem' }}
+                                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.74rem', color: 'var(--primary)', fontWeight: 500, cursor: 'pointer', userSelect: 'none' }}
                                 >
                                   {isExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                                   {isExpanded ? t.results.hideTranscript : t.results.showTranscript}

@@ -84,8 +84,6 @@
 }
 @container (min-width: 36em) { .clips-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (min-width: 80em) { .clips-list { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-/* the opened card shows quotes, suggestions and downloads: give it the full row */
-.clips-list > .clip-card.active { grid-column: 1 / -1; }
 .clips-list > :not(.clip-card) { grid-column: 1 / -1; }
 /* card internals are inline flex rows; let them wrap inside the column */
 .clip-card, .clip-card * { min-width: 0; }
@@ -113,6 +111,54 @@
 
 .clip-title { font: 700 16px/1.5 var(--font-sans); color: var(--ink); text-transform: none; letter-spacing: 0; }
 @media (min-width: 1024px) { .clip-title { font-size: 20px; } }
+
+/* --- Clip card (Step 02 results) ------------------------------------------- */
+/* Every card takes one grid column, selected or not. Inner layout follows the
+   card's own content width (card minus padding), never the viewport. */
+.clip-result { container: clip-card / inline-size; }
+
+/* checkbox | title + meta, badges always on their own left-aligned row below */
+.clip-result .clip-header { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-10); }
+.clip-result .clip-check { display: flex; margin-top: var(--space-10); }
+.clip-result .clip-heading { display: flex; flex-direction: column; gap: var(--space-5); }
+.clip-result .clip-title-row { display: flex; align-items: center; gap: var(--space-10); }
+.clip-result .clip-title { overflow-wrap: anywhere; }
+.clip-result .copy-title-btn { flex: none; }
+.clip-result .score-meta,
+.clip-result .clip-badges,
+.clip-result .dj-clip-badges { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5) var(--space-10); }
+.clip-result .clip-badges { grid-column: 2; }
+.clip-hook {
+  padding: .14em .85em;
+  border: 1px solid var(--line);
+  color: var(--link);
+  font: 700 14px/1.5 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Preview + downloads: 1 column, then 2 (preview on top), then one row. The
+   pair wrapper dissolves so all three buttons share the grid. */
+.clip-result .clip-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-10);
+  padding-top: var(--space-10);
+  border-top: 1px solid var(--line);
+}
+.clip-result .clip-actions-pair { display: contents; }
+.clip-result .clip-actions button { justify-content: center; padding-inline: var(--space-10); white-space: normal; }
+@container clip-card (min-width: 400px) {
+  .clip-result .clip-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .clip-result .clip-actions > button { grid-column: 1 / -1; }
+}
+@container clip-card (min-width: 680px) {
+  .clip-result .clip-actions { grid-template-columns: repeat(3, max-content); }
+  .clip-result .clip-actions > button { grid-column: auto; }
+  .clip-result .clip-actions button { padding-inline: var(--space-30); }
+}
+
+.clip-result .clip-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-10); }
 
 /* CategoryTag (label-14 on a fill) */
 .score-badge,
