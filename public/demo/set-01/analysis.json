@@ -1,0 +1,1356 @@
+{
+  "events": [
+    {
+      "delayMs": 16,
+      "data": {
+        "step": 1,
+        "step_progress": 10,
+        "overall_progress": 5,
+        "stage": "Resolving Source",
+        "detail": "Resolving DJ set source...",
+        "message": "Resolving DJ set source...",
+        "model": "dj-audio-v1"
+      }
+    },
+    {
+      "delayMs": 55,
+      "data": {
+        "step": 1,
+        "step_progress": 100,
+        "overall_progress": 20,
+        "stage": "Source Ready",
+        "detail": "Loaded \"set\"",
+        "message": "Loaded \"set\"",
+        "model": "dj-audio-v1"
+      }
+    },
+    {
+      "delayMs": 0,
+      "data": {
+        "step": 3,
+        "step_progress": 20,
+        "overall_progress": 50,
+        "stage": "Decoding Audio",
+        "detail": "Decoding to mono 22 kHz...",
+        "message": "Decoding to mono 22 kHz...",
+        "model": "dj-audio-v1"
+      }
+    },
+    {
+      "delayMs": 275,
+      "data": {
+        "step": 3,
+        "step_progress": 60,
+        "overall_progress": 65,
+        "stage": "Analyzing Set",
+        "detail": "Beat tracking and scoring drops, build-ups and peaks...",
+        "message": "Beat tracking and scoring drops, build-ups and peaks...",
+        "model": "dj-audio-v1"
+      }
+    },
+    {
+      "delayMs": 1531,
+      "data": {
+        "step": 4,
+        "step_progress": 80,
+        "overall_progress": 92,
+        "stage": "Moments Picked",
+        "detail": "Found 8 moments at 129 BPM.",
+        "message": "Found 8 moments at 129 BPM.",
+        "model": "dj-audio-v1"
+      }
+    },
+    {
+      "delayMs": 0,
+      "data": {
+        "step": 4,
+        "step_progress": 90,
+        "overall_progress": 96,
+        "stage": "Measuring Loudness",
+        "detail": "Measuring clip loudness (EBU R128)...",
+        "message": "Measuring clip loudness (EBU R128)...",
+        "model": "dj-audio-v1"
+      }
+    },
+    {
+      "delayMs": 3484,
+      "data": {
+        "done": true,
+        "result": {
+          "video_id": "local_8d3c851edd52ee11",
+          "title": "set",
+          "channel": "Local File",
+          "duration": 600.05,
+          "heatmap": [
+            {
+              "start_time": 0,
+              "end_time": 6,
+              "value": 0.191
+            },
+            {
+              "start_time": 6,
+              "end_time": 12,
+              "value": 0
+            },
+            {
+              "start_time": 12,
+              "end_time": 18,
+              "value": 0.196
+            },
+            {
+              "start_time": 18,
+              "end_time": 24,
+              "value": 0.272
+            },
+            {
+              "start_time": 24,
+              "end_time": 30,
+              "value": 0.322
+            },
+            {
+              "start_time": 30,
+              "end_time": 36,
+              "value": 0.496
+            },
+            {
+              "start_time": 36,
+              "end_time": 42,
+              "value": 0.51
+            },
+            {
+              "start_time": 42,
+              "end_time": 48,
+              "value": 0.459
+            },
+            {
+              "start_time": 48,
+              "end_time": 54,
+              "value": 0.504
+            },
+            {
+              "start_time": 54,
+              "end_time": 60.01,
+              "value": 0.502
+            },
+            {
+              "start_time": 60.01,
+              "end_time": 66.01,
+              "value": 0.417
+            },
+            {
+              "start_time": 66.01,
+              "end_time": 72.01,
+              "value": 0.42
+            },
+            {
+              "start_time": 72.01,
+              "end_time": 78.01,
+              "value": 0.465
+            },
+            {
+              "start_time": 78.01,
+              "end_time": 84.01,
+              "value": 0.415
+            },
+            {
+              "start_time": 84.01,
+              "end_time": 90.01,
+              "value": 0.511
+            },
+            {
+              "start_time": 90.01,
+              "end_time": 96.01,
+              "value": 0.115
+            },
+            {
+              "start_time": 96.01,
+              "end_time": 102.01,
+              "value": 0.156
+            },
+            {
+              "start_time": 102.01,
+              "end_time": 108.01,
+              "value": 0.193
+            },
+            {
+              "start_time": 108.01,
+              "end_time": 114.01,
+              "value": 0.306
+            },
+            {
+              "start_time": 114.01,
+              "end_time": 120.01,
+              "value": 0.347
+            },
+            {
+              "start_time": 120.01,
+              "end_time": 126.01,
+              "value": 0.497
+            },
+            {
+              "start_time": 126.01,
+              "end_time": 132.01,
+              "value": 0.544
+            },
+            {
+              "start_time": 132.01,
+              "end_time": 138.01,
+              "value": 0.527
+            },
+            {
+              "start_time": 138.01,
+              "end_time": 144.01,
+              "value": 0.531
+            },
+            {
+              "start_time": 144.01,
+              "end_time": 150.01,
+              "value": 0.546
+            },
+            {
+              "start_time": 150.01,
+              "end_time": 156.01,
+              "value": 0
+            },
+            {
+              "start_time": 156.01,
+              "end_time": 162.01,
+              "value": 0
+            },
+            {
+              "start_time": 162.01,
+              "end_time": 168.01,
+              "value": 0
+            },
+            {
+              "start_time": 168.01,
+              "end_time": 174.01,
+              "value": 0.46
+            },
+            {
+              "start_time": 174.01,
+              "end_time": 180.02,
+              "value": 0.488
+            },
+            {
+              "start_time": 180.02,
+              "end_time": 186.02,
+              "value": 0.516
+            },
+            {
+              "start_time": 186.02,
+              "end_time": 192.02,
+              "value": 0.876
+            },
+            {
+              "start_time": 192.02,
+              "end_time": 198.02,
+              "value": 0.433
+            },
+            {
+              "start_time": 198.02,
+              "end_time": 204.02,
+              "value": 0.865
+            },
+            {
+              "start_time": 204.02,
+              "end_time": 210.02,
+              "value": 0.653
+            },
+            {
+              "start_time": 210.02,
+              "end_time": 216.02,
+              "value": 0.342
+            },
+            {
+              "start_time": 216.02,
+              "end_time": 222.02,
+              "value": 0.818
+            },
+            {
+              "start_time": 222.02,
+              "end_time": 228.02,
+              "value": 0.533
+            },
+            {
+              "start_time": 228.02,
+              "end_time": 234.02,
+              "value": 0.545
+            },
+            {
+              "start_time": 234.02,
+              "end_time": 240.02,
+              "value": 0.503
+            },
+            {
+              "start_time": 240.02,
+              "end_time": 246.02,
+              "value": 0.557
+            },
+            {
+              "start_time": 246.02,
+              "end_time": 252.02,
+              "value": 0.714
+            },
+            {
+              "start_time": 252.02,
+              "end_time": 258.02,
+              "value": 0.59
+            },
+            {
+              "start_time": 258.02,
+              "end_time": 264.02,
+              "value": 0.632
+            },
+            {
+              "start_time": 264.02,
+              "end_time": 270.02,
+              "value": 0.631
+            },
+            {
+              "start_time": 270.02,
+              "end_time": 276.02,
+              "value": 0.436
+            },
+            {
+              "start_time": 276.02,
+              "end_time": 282.02,
+              "value": 0.492
+            },
+            {
+              "start_time": 282.02,
+              "end_time": 288.02,
+              "value": 0.507
+            },
+            {
+              "start_time": 288.02,
+              "end_time": 294.02,
+              "value": 0.527
+            },
+            {
+              "start_time": 294.02,
+              "end_time": 300.03,
+              "value": 0.508
+            },
+            {
+              "start_time": 300.03,
+              "end_time": 306.03,
+              "value": 0.501
+            },
+            {
+              "start_time": 306.03,
+              "end_time": 312.03,
+              "value": 0.401
+            },
+            {
+              "start_time": 312.03,
+              "end_time": 318.03,
+              "value": 0.473
+            },
+            {
+              "start_time": 318.03,
+              "end_time": 324.03,
+              "value": 0.492
+            },
+            {
+              "start_time": 324.03,
+              "end_time": 330.03,
+              "value": 0.577
+            },
+            {
+              "start_time": 330.03,
+              "end_time": 336.03,
+              "value": 0.521
+            },
+            {
+              "start_time": 336.03,
+              "end_time": 342.03,
+              "value": 0.531
+            },
+            {
+              "start_time": 342.03,
+              "end_time": 348.03,
+              "value": 0.508
+            },
+            {
+              "start_time": 348.03,
+              "end_time": 354.03,
+              "value": 0.504
+            },
+            {
+              "start_time": 354.03,
+              "end_time": 360.03,
+              "value": 0.545
+            },
+            {
+              "start_time": 360.03,
+              "end_time": 366.03,
+              "value": 0.37
+            },
+            {
+              "start_time": 366.03,
+              "end_time": 372.03,
+              "value": 0.492
+            },
+            {
+              "start_time": 372.03,
+              "end_time": 378.03,
+              "value": 0.461
+            },
+            {
+              "start_time": 378.03,
+              "end_time": 384.03,
+              "value": 0.553
+            },
+            {
+              "start_time": 384.03,
+              "end_time": 390.03,
+              "value": 0.517
+            },
+            {
+              "start_time": 390.03,
+              "end_time": 396.03,
+              "value": 0.65
+            },
+            {
+              "start_time": 396.03,
+              "end_time": 402.03,
+              "value": 0.662
+            },
+            {
+              "start_time": 402.03,
+              "end_time": 408.03,
+              "value": 0.68
+            },
+            {
+              "start_time": 408.03,
+              "end_time": 414.03,
+              "value": 0.66
+            },
+            {
+              "start_time": 414.03,
+              "end_time": 420.04,
+              "value": 0.664
+            },
+            {
+              "start_time": 420.04,
+              "end_time": 426.04,
+              "value": 0.748
+            },
+            {
+              "start_time": 426.04,
+              "end_time": 432.04,
+              "value": 0.486
+            },
+            {
+              "start_time": 432.04,
+              "end_time": 438.04,
+              "value": 0.49
+            },
+            {
+              "start_time": 438.04,
+              "end_time": 444.04,
+              "value": 0.642
+            },
+            {
+              "start_time": 444.04,
+              "end_time": 450.04,
+              "value": 0.641
+            },
+            {
+              "start_time": 450.04,
+              "end_time": 456.04,
+              "value": 0.656
+            },
+            {
+              "start_time": 456.04,
+              "end_time": 462.04,
+              "value": 0.652
+            },
+            {
+              "start_time": 462.04,
+              "end_time": 468.04,
+              "value": 0.662
+            },
+            {
+              "start_time": 468.04,
+              "end_time": 474.04,
+              "value": 0.688
+            },
+            {
+              "start_time": 474.04,
+              "end_time": 480.04,
+              "value": 0.646
+            },
+            {
+              "start_time": 480.04,
+              "end_time": 486.04,
+              "value": 0.187
+            },
+            {
+              "start_time": 486.04,
+              "end_time": 492.04,
+              "value": 0.064
+            },
+            {
+              "start_time": 492.04,
+              "end_time": 498.04,
+              "value": 0.149
+            },
+            {
+              "start_time": 498.04,
+              "end_time": 504.04,
+              "value": 0.247
+            },
+            {
+              "start_time": 504.04,
+              "end_time": 510.04,
+              "value": 0.28
+            },
+            {
+              "start_time": 510.04,
+              "end_time": 516.04,
+              "value": 0.282
+            },
+            {
+              "start_time": 516.04,
+              "end_time": 522.04,
+              "value": 0.758
+            },
+            {
+              "start_time": 522.04,
+              "end_time": 528.04,
+              "value": 0.751
+            },
+            {
+              "start_time": 528.04,
+              "end_time": 534.04,
+              "value": 0.748
+            },
+            {
+              "start_time": 534.04,
+              "end_time": 540.05,
+              "value": 0.769
+            },
+            {
+              "start_time": 540.05,
+              "end_time": 546.05,
+              "value": 0.323
+            },
+            {
+              "start_time": 546.05,
+              "end_time": 552.05,
+              "value": 0.743
+            },
+            {
+              "start_time": 552.05,
+              "end_time": 558.05,
+              "value": 0.757
+            },
+            {
+              "start_time": 558.05,
+              "end_time": 564.05,
+              "value": 0.708
+            },
+            {
+              "start_time": 564.05,
+              "end_time": 570.05,
+              "value": 0.725
+            },
+            {
+              "start_time": 570.05,
+              "end_time": 576.05,
+              "value": 0.564
+            },
+            {
+              "start_time": 576.05,
+              "end_time": 582.05,
+              "value": 0.397
+            },
+            {
+              "start_time": 582.05,
+              "end_time": 588.05,
+              "value": 0.401
+            },
+            {
+              "start_time": 588.05,
+              "end_time": 594.05,
+              "value": 0.345
+            },
+            {
+              "start_time": 594.05,
+              "end_time": 600.05,
+              "value": 0.345
+            }
+          ],
+          "summary": "129 BPM set: 3 drops, 1 build-ups, 4 peaks (audio-only detection). #djset #dj",
+          "clips": [
+            {
+              "title": "Drop @ 08:17",
+              "start_time": 489.94,
+              "end_time": 510.61,
+              "hook_time": 497.49,
+              "virality_score": 45,
+              "key_quotes": [],
+              "transcript": "",
+              "title_suggestion": "Drop @ 08:17",
+              "caption_suggestion": "",
+              "hashtag_suggestion": "#djset #dj",
+              "bpm": 129.2,
+              "kind": "drop",
+              "gain_db": 11.24
+            },
+            {
+              "title": "Drop @ 02:48",
+              "start_time": 160.75,
+              "end_time": 181.67,
+              "hook_time": 168.34,
+              "virality_score": 43,
+              "key_quotes": [],
+              "transcript": "",
+              "title_suggestion": "Drop @ 02:48",
+              "caption_suggestion": "",
+              "hashtag_suggestion": "#djset #dj",
+              "bpm": 129.2,
+              "kind": "drop",
+              "gain_db": 8.52
+            },
+            {
+              "title": "Drop @ 01:47",
+              "start_time": 100.03,
+              "end_time": 120.84,
+              "hook_time": 107.67,
+              "virality_score": 39,
+              "key_quotes": [],
+              "transcript": "",
+              "title_suggestion": "Drop @ 01:47",
+              "caption_suggestion": "",
+              "hashtag_suggestion": "#djset #dj",
+              "bpm": 129.2,
+              "kind": "drop",
+              "gain_db": 9.46
+            },
+            {
+              "title": "Build-up @ 05:25",
+              "start_time": 317.95,
+              "end_time": 338.73,
+              "hook_time": 325.5,
+              "virality_score": 33,
+              "key_quotes": [],
+              "transcript": "",
+              "title_suggestion": "Build-up @ 05:25",
+              "caption_suggestion": "",
+              "hashtag_suggestion": "#djset #dj",
+              "bpm": 129.2,
+              "kind": "build",
+              "gain_db": 7.5
+            },
+            {
+              "title": "Peak @ 08:49",
+              "start_time": 521.64,
+              "end_time": 542.26,
+              "hook_time": 529.14,
+              "virality_score": 30,
+              "key_quotes": [],
+              "transcript": "",
+              "title_suggestion": "Peak @ 08:49",
+              "caption_suggestion": "",
+              "hashtag_suggestion": "#djset #dj",
+              "bpm": 129.2,
+              "kind": "peak",
+              "gain_db": 6.72
+            },
+            {
+              "title": "Peak @ 06:41",
+              "start_time": 393.56,
+              "end_time": 414.34,
+              "hook_time": 401.1,
+              "virality_score": 29,
+              "key_quotes": [],
+              "transcript": "",
+              "title_suggestion": "Peak @ 06:41",
+              "caption_suggestion": "",
+              "hashtag_suggestion": "#djset #dj",
+              "bpm": 129.2,
+              "kind": "peak",
+              "gain_db": 6.12
+            },
+            {
+              "title": "Peak @ 03:37",
+              "start_time": 210.19,
+              "end_time": 231.04,
+              "hook_time": 217.78,
+              "virality_score": 27,
+              "key_quotes": [],
+              "transcript": "",
+              "title_suggestion": "Peak @ 03:37",
+              "caption_suggestion": "",
+              "hashtag_suggestion": "#djset #dj",
+              "bpm": 129.2,
+              "kind": "peak",
+              "gain_db": 9.2
+            },
+            {
+              "title": "Peak @ 09:26",
+              "start_time": 559.14,
+              "end_time": 579.5,
+              "hook_time": 566.61,
+              "virality_score": 26,
+              "key_quotes": [],
+              "transcript": "",
+              "title_suggestion": "Peak @ 09:26",
+              "caption_suggestion": "",
+              "hashtag_suggestion": "#djset #dj",
+              "bpm": 129.2,
+              "kind": "peak",
+              "gain_db": 8.34
+            }
+          ],
+          "transcript": [],
+          "model": "dj-audio-v1",
+          "video_url": "/api/local-media/local_8d3c851edd52ee11",
+          "source_type": "local",
+          "source_width": 854,
+          "source_height": 480
+        }
+      }
+    }
+  ],
+  "result": {
+    "video_id": "local_8d3c851edd52ee11",
+    "title": "set",
+    "channel": "Local File",
+    "duration": 600.05,
+    "heatmap": [
+      {
+        "start_time": 0,
+        "end_time": 6,
+        "value": 0.191
+      },
+      {
+        "start_time": 6,
+        "end_time": 12,
+        "value": 0
+      },
+      {
+        "start_time": 12,
+        "end_time": 18,
+        "value": 0.196
+      },
+      {
+        "start_time": 18,
+        "end_time": 24,
+        "value": 0.272
+      },
+      {
+        "start_time": 24,
+        "end_time": 30,
+        "value": 0.322
+      },
+      {
+        "start_time": 30,
+        "end_time": 36,
+        "value": 0.496
+      },
+      {
+        "start_time": 36,
+        "end_time": 42,
+        "value": 0.51
+      },
+      {
+        "start_time": 42,
+        "end_time": 48,
+        "value": 0.459
+      },
+      {
+        "start_time": 48,
+        "end_time": 54,
+        "value": 0.504
+      },
+      {
+        "start_time": 54,
+        "end_time": 60.01,
+        "value": 0.502
+      },
+      {
+        "start_time": 60.01,
+        "end_time": 66.01,
+        "value": 0.417
+      },
+      {
+        "start_time": 66.01,
+        "end_time": 72.01,
+        "value": 0.42
+      },
+      {
+        "start_time": 72.01,
+        "end_time": 78.01,
+        "value": 0.465
+      },
+      {
+        "start_time": 78.01,
+        "end_time": 84.01,
+        "value": 0.415
+      },
+      {
+        "start_time": 84.01,
+        "end_time": 90.01,
+        "value": 0.511
+      },
+      {
+        "start_time": 90.01,
+        "end_time": 96.01,
+        "value": 0.115
+      },
+      {
+        "start_time": 96.01,
+        "end_time": 102.01,
+        "value": 0.156
+      },
+      {
+        "start_time": 102.01,
+        "end_time": 108.01,
+        "value": 0.193
+      },
+      {
+        "start_time": 108.01,
+        "end_time": 114.01,
+        "value": 0.306
+      },
+      {
+        "start_time": 114.01,
+        "end_time": 120.01,
+        "value": 0.347
+      },
+      {
+        "start_time": 120.01,
+        "end_time": 126.01,
+        "value": 0.497
+      },
+      {
+        "start_time": 126.01,
+        "end_time": 132.01,
+        "value": 0.544
+      },
+      {
+        "start_time": 132.01,
+        "end_time": 138.01,
+        "value": 0.527
+      },
+      {
+        "start_time": 138.01,
+        "end_time": 144.01,
+        "value": 0.531
+      },
+      {
+        "start_time": 144.01,
+        "end_time": 150.01,
+        "value": 0.546
+      },
+      {
+        "start_time": 150.01,
+        "end_time": 156.01,
+        "value": 0
+      },
+      {
+        "start_time": 156.01,
+        "end_time": 162.01,
+        "value": 0
+      },
+      {
+        "start_time": 162.01,
+        "end_time": 168.01,
+        "value": 0
+      },
+      {
+        "start_time": 168.01,
+        "end_time": 174.01,
+        "value": 0.46
+      },
+      {
+        "start_time": 174.01,
+        "end_time": 180.02,
+        "value": 0.488
+      },
+      {
+        "start_time": 180.02,
+        "end_time": 186.02,
+        "value": 0.516
+      },
+      {
+        "start_time": 186.02,
+        "end_time": 192.02,
+        "value": 0.876
+      },
+      {
+        "start_time": 192.02,
+        "end_time": 198.02,
+        "value": 0.433
+      },
+      {
+        "start_time": 198.02,
+        "end_time": 204.02,
+        "value": 0.865
+      },
+      {
+        "start_time": 204.02,
+        "end_time": 210.02,
+        "value": 0.653
+      },
+      {
+        "start_time": 210.02,
+        "end_time": 216.02,
+        "value": 0.342
+      },
+      {
+        "start_time": 216.02,
+        "end_time": 222.02,
+        "value": 0.818
+      },
+      {
+        "start_time": 222.02,
+        "end_time": 228.02,
+        "value": 0.533
+      },
+      {
+        "start_time": 228.02,
+        "end_time": 234.02,
+        "value": 0.545
+      },
+      {
+        "start_time": 234.02,
+        "end_time": 240.02,
+        "value": 0.503
+      },
+      {
+        "start_time": 240.02,
+        "end_time": 246.02,
+        "value": 0.557
+      },
+      {
+        "start_time": 246.02,
+        "end_time": 252.02,
+        "value": 0.714
+      },
+      {
+        "start_time": 252.02,
+        "end_time": 258.02,
+        "value": 0.59
+      },
+      {
+        "start_time": 258.02,
+        "end_time": 264.02,
+        "value": 0.632
+      },
+      {
+        "start_time": 264.02,
+        "end_time": 270.02,
+        "value": 0.631
+      },
+      {
+        "start_time": 270.02,
+        "end_time": 276.02,
+        "value": 0.436
+      },
+      {
+        "start_time": 276.02,
+        "end_time": 282.02,
+        "value": 0.492
+      },
+      {
+        "start_time": 282.02,
+        "end_time": 288.02,
+        "value": 0.507
+      },
+      {
+        "start_time": 288.02,
+        "end_time": 294.02,
+        "value": 0.527
+      },
+      {
+        "start_time": 294.02,
+        "end_time": 300.03,
+        "value": 0.508
+      },
+      {
+        "start_time": 300.03,
+        "end_time": 306.03,
+        "value": 0.501
+      },
+      {
+        "start_time": 306.03,
+        "end_time": 312.03,
+        "value": 0.401
+      },
+      {
+        "start_time": 312.03,
+        "end_time": 318.03,
+        "value": 0.473
+      },
+      {
+        "start_time": 318.03,
+        "end_time": 324.03,
+        "value": 0.492
+      },
+      {
+        "start_time": 324.03,
+        "end_time": 330.03,
+        "value": 0.577
+      },
+      {
+        "start_time": 330.03,
+        "end_time": 336.03,
+        "value": 0.521
+      },
+      {
+        "start_time": 336.03,
+        "end_time": 342.03,
+        "value": 0.531
+      },
+      {
+        "start_time": 342.03,
+        "end_time": 348.03,
+        "value": 0.508
+      },
+      {
+        "start_time": 348.03,
+        "end_time": 354.03,
+        "value": 0.504
+      },
+      {
+        "start_time": 354.03,
+        "end_time": 360.03,
+        "value": 0.545
+      },
+      {
+        "start_time": 360.03,
+        "end_time": 366.03,
+        "value": 0.37
+      },
+      {
+        "start_time": 366.03,
+        "end_time": 372.03,
+        "value": 0.492
+      },
+      {
+        "start_time": 372.03,
+        "end_time": 378.03,
+        "value": 0.461
+      },
+      {
+        "start_time": 378.03,
+        "end_time": 384.03,
+        "value": 0.553
+      },
+      {
+        "start_time": 384.03,
+        "end_time": 390.03,
+        "value": 0.517
+      },
+      {
+        "start_time": 390.03,
+        "end_time": 396.03,
+        "value": 0.65
+      },
+      {
+        "start_time": 396.03,
+        "end_time": 402.03,
+        "value": 0.662
+      },
+      {
+        "start_time": 402.03,
+        "end_time": 408.03,
+        "value": 0.68
+      },
+      {
+        "start_time": 408.03,
+        "end_time": 414.03,
+        "value": 0.66
+      },
+      {
+        "start_time": 414.03,
+        "end_time": 420.04,
+        "value": 0.664
+      },
+      {
+        "start_time": 420.04,
+        "end_time": 426.04,
+        "value": 0.748
+      },
+      {
+        "start_time": 426.04,
+        "end_time": 432.04,
+        "value": 0.486
+      },
+      {
+        "start_time": 432.04,
+        "end_time": 438.04,
+        "value": 0.49
+      },
+      {
+        "start_time": 438.04,
+        "end_time": 444.04,
+        "value": 0.642
+      },
+      {
+        "start_time": 444.04,
+        "end_time": 450.04,
+        "value": 0.641
+      },
+      {
+        "start_time": 450.04,
+        "end_time": 456.04,
+        "value": 0.656
+      },
+      {
+        "start_time": 456.04,
+        "end_time": 462.04,
+        "value": 0.652
+      },
+      {
+        "start_time": 462.04,
+        "end_time": 468.04,
+        "value": 0.662
+      },
+      {
+        "start_time": 468.04,
+        "end_time": 474.04,
+        "value": 0.688
+      },
+      {
+        "start_time": 474.04,
+        "end_time": 480.04,
+        "value": 0.646
+      },
+      {
+        "start_time": 480.04,
+        "end_time": 486.04,
+        "value": 0.187
+      },
+      {
+        "start_time": 486.04,
+        "end_time": 492.04,
+        "value": 0.064
+      },
+      {
+        "start_time": 492.04,
+        "end_time": 498.04,
+        "value": 0.149
+      },
+      {
+        "start_time": 498.04,
+        "end_time": 504.04,
+        "value": 0.247
+      },
+      {
+        "start_time": 504.04,
+        "end_time": 510.04,
+        "value": 0.28
+      },
+      {
+        "start_time": 510.04,
+        "end_time": 516.04,
+        "value": 0.282
+      },
+      {
+        "start_time": 516.04,
+        "end_time": 522.04,
+        "value": 0.758
+      },
+      {
+        "start_time": 522.04,
+        "end_time": 528.04,
+        "value": 0.751
+      },
+      {
+        "start_time": 528.04,
+        "end_time": 534.04,
+        "value": 0.748
+      },
+      {
+        "start_time": 534.04,
+        "end_time": 540.05,
+        "value": 0.769
+      },
+      {
+        "start_time": 540.05,
+        "end_time": 546.05,
+        "value": 0.323
+      },
+      {
+        "start_time": 546.05,
+        "end_time": 552.05,
+        "value": 0.743
+      },
+      {
+        "start_time": 552.05,
+        "end_time": 558.05,
+        "value": 0.757
+      },
+      {
+        "start_time": 558.05,
+        "end_time": 564.05,
+        "value": 0.708
+      },
+      {
+        "start_time": 564.05,
+        "end_time": 570.05,
+        "value": 0.725
+      },
+      {
+        "start_time": 570.05,
+        "end_time": 576.05,
+        "value": 0.564
+      },
+      {
+        "start_time": 576.05,
+        "end_time": 582.05,
+        "value": 0.397
+      },
+      {
+        "start_time": 582.05,
+        "end_time": 588.05,
+        "value": 0.401
+      },
+      {
+        "start_time": 588.05,
+        "end_time": 594.05,
+        "value": 0.345
+      },
+      {
+        "start_time": 594.05,
+        "end_time": 600.05,
+        "value": 0.345
+      }
+    ],
+    "summary": "129 BPM set: 3 drops, 1 build-ups, 4 peaks (audio-only detection). #djset #dj",
+    "clips": [
+      {
+        "title": "Drop @ 08:17",
+        "start_time": 489.94,
+        "end_time": 510.61,
+        "hook_time": 497.49,
+        "virality_score": 45,
+        "key_quotes": [],
+        "transcript": "",
+        "title_suggestion": "Drop @ 08:17",
+        "caption_suggestion": "",
+        "hashtag_suggestion": "#djset #dj",
+        "bpm": 129.2,
+        "kind": "drop",
+        "gain_db": 11.24
+      },
+      {
+        "title": "Drop @ 02:48",
+        "start_time": 160.75,
+        "end_time": 181.67,
+        "hook_time": 168.34,
+        "virality_score": 43,
+        "key_quotes": [],
+        "transcript": "",
+        "title_suggestion": "Drop @ 02:48",
+        "caption_suggestion": "",
+        "hashtag_suggestion": "#djset #dj",
+        "bpm": 129.2,
+        "kind": "drop",
+        "gain_db": 8.52
+      },
+      {
+        "title": "Drop @ 01:47",
+        "start_time": 100.03,
+        "end_time": 120.84,
+        "hook_time": 107.67,
+        "virality_score": 39,
+        "key_quotes": [],
+        "transcript": "",
+        "title_suggestion": "Drop @ 01:47",
+        "caption_suggestion": "",
+        "hashtag_suggestion": "#djset #dj",
+        "bpm": 129.2,
+        "kind": "drop",
+        "gain_db": 9.46
+      },
+      {
+        "title": "Build-up @ 05:25",
+        "start_time": 317.95,
+        "end_time": 338.73,
+        "hook_time": 325.5,
+        "virality_score": 33,
+        "key_quotes": [],
+        "transcript": "",
+        "title_suggestion": "Build-up @ 05:25",
+        "caption_suggestion": "",
+        "hashtag_suggestion": "#djset #dj",
+        "bpm": 129.2,
+        "kind": "build",
+        "gain_db": 7.5
+      },
+      {
+        "title": "Peak @ 08:49",
+        "start_time": 521.64,
+        "end_time": 542.26,
+        "hook_time": 529.14,
+        "virality_score": 30,
+        "key_quotes": [],
+        "transcript": "",
+        "title_suggestion": "Peak @ 08:49",
+        "caption_suggestion": "",
+        "hashtag_suggestion": "#djset #dj",
+        "bpm": 129.2,
+        "kind": "peak",
+        "gain_db": 6.72
+      },
+      {
+        "title": "Peak @ 06:41",
+        "start_time": 393.56,
+        "end_time": 414.34,
+        "hook_time": 401.1,
+        "virality_score": 29,
+        "key_quotes": [],
+        "transcript": "",
+        "title_suggestion": "Peak @ 06:41",
+        "caption_suggestion": "",
+        "hashtag_suggestion": "#djset #dj",
+        "bpm": 129.2,
+        "kind": "peak",
+        "gain_db": 6.12
+      },
+      {
+        "title": "Peak @ 03:37",
+        "start_time": 210.19,
+        "end_time": 231.04,
+        "hook_time": 217.78,
+        "virality_score": 27,
+        "key_quotes": [],
+        "transcript": "",
+        "title_suggestion": "Peak @ 03:37",
+        "caption_suggestion": "",
+        "hashtag_suggestion": "#djset #dj",
+        "bpm": 129.2,
+        "kind": "peak",
+        "gain_db": 9.2
+      },
+      {
+        "title": "Peak @ 09:26",
+        "start_time": 559.14,
+        "end_time": 579.5,
+        "hook_time": 566.61,
+        "virality_score": 26,
+        "key_quotes": [],
+        "transcript": "",
+        "title_suggestion": "Peak @ 09:26",
+        "caption_suggestion": "",
+        "hashtag_suggestion": "#djset #dj",
+        "bpm": 129.2,
+        "kind": "peak",
+        "gain_db": 8.34
+      }
+    ],
+    "transcript": [],
+    "model": "dj-audio-v1",
+    "video_url": "/api/local-media/local_8d3c851edd52ee11",
+    "source_type": "local",
+    "source_width": 854,
+    "source_height": 480
+  }
+}

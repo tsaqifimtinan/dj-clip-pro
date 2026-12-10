@@ -26,6 +26,9 @@ import { useAiModels } from './hooks/useAiModels';
 import { useVideoAnalysis } from './hooks/useVideoAnalysis';
 import { useDevAccess } from './hooks/useDevAccess';
 import { useBatchRender } from './hooks/useBatchRender';
+import { DemoSourceTab } from './demo/DemoSourceTab';
+
+const SourceTab = import.meta.env.VITE_DEMO === '1' ? DemoSourceTab : SourceInputTab;
 
 // Lazy-loaded modals to minimize initial bundle size and speed up page load
 const CookiesModal = lazy(() =>
@@ -464,7 +467,7 @@ export default function App() {
         />
 
         {/* Tab 01: SOURCE INPUT SECTION */}
-        <SourceInputTab
+        <SourceTab
           isActive={workflowTab === 'source'}
           onSubmit={analysis.handleFormSubmit}
           onAnalyze={analysis.handleAnalyze}
