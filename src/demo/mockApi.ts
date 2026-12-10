@@ -2,6 +2,7 @@
 // Loaded by src/main.tsx only when VITE_DEMO === "1". Node-testable: erasable syntax only, no DOM use at import time.
 import type { AnalyzeResponse, FontItem, HardwareAccelInfo } from '../types';
 import { getSelectedSet, videoUrl } from './demoState.ts';
+import { DEMO_SETS } from './sets.ts';
 
 export const NOT_IN_DEMO = 'Not available in the demo';
 export const MAX_DELAY_MS = 1500;
@@ -23,6 +24,19 @@ const json = (body: unknown, status = 200) =>
  */
 export function toDemoResult(result: AnalyzeResponse, setId: string): AnalyzeResponse {
   return { ...result, video_id: `upload_${setId}`, source_type: 'upload', video_url: videoUrl(setId) };
+}
+
+/** History entries in localStorage keep the video URL of the build that saved them. Point them at the current one. */
+export function refreshHistoryUrls(storage: Storage) {
+  for (const key of Object.keys(storage)) {
+    const set = DEMO_SETS.find((s) => key.startsWith(`cheat_clip_cache_upload_${s.id}_`));
+    if (!set) continue;
+    try {
+      const entry = JSON.parse(storage.getItem(key)!);
+      if (entry.video_url === videoUrl(set.id)) continue;
+      storage.setItem(key, JSON.stringify({ ...entry, video_url: videoUrl(set.id) }));
+    } catch { /* unreadable entry or full storage: the app already copes with both */ }
+  }
 }
 
 /** Replays a recording as the SSE stream POST /api/analyze sends. Aborting `signal` fails the read, like a real fetch. */
@@ -166,6 +180,7 @@ export function installMockApi() {
   // Off localhost the app locks Auto Clipper. Open it with the app's own flag (useDevAccess reads it on first render)
   // and hide the "tester / developer mode" banner that flag adds right before the tab bar.
   try { localStorage.setItem('cheat_clip_dev_access', 'true'); } catch { /* storage blocked: the tab stays locked */ }
+  try { refreshHistoryUrls(localStorage); } catch { /* storage blocked: there is no history either */ }
   const style = document.createElement('style');
   style.textContent = '.app-container > div:has(+ .workflow-tab-bar) { display: none !important; }';
   document.head.append(style);

@@ -1,7 +1,7 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { createMockFetch, replayAnalysis, MAX_DELAY_MS, NOT_IN_DEMO } from '../src/demo/mockApi.ts';
+import { createMockFetch, refreshHistoryUrls, replayAnalysis, MAX_DELAY_MS, NOT_IN_DEMO } from '../src/demo/mockApi.ts';
 import type { Recording } from '../src/demo/mockApi.ts';
 import { DEMO_SETS } from '../src/demo/sets.ts';
 import { sourceRoute } from '../src/utils/renderRouting.ts';
@@ -29,7 +29,7 @@ test('replay: every event in order as SSE, ending with done and a result that pl
   assert.equal(events.length, 3);
   assert.equal(events[2].done, true);
   assert.equal(events[2].result.title, 'Sét');
-  assert.equal(sourceRoute(events[2].result).playbackUrl, '/demo/set-01/set.mp4');
+  assert.equal(sourceRoute(events[2].result).playbackUrl, '/demo/set-01/set.mp4?v=2');
 });
 
 test('replay honors delayMs and caps a single delay at MAX_DELAY_MS', async () => {
@@ -92,6 +92,27 @@ test('a missing recording becomes a JSON error the analysis screen can show', as
   const res = await createMockFetch(html, ORIGIN, () => {})('/api/analyze', { method: 'POST' });
   assert.equal(res.status, 404);
   assert.match((await res.json()).detail, /could not be loaded/);
+});
+
+test('saved history entries of a demo set get the current video URL; everything else is left alone', () => {
+  const stale = JSON.stringify({ video_id: 'upload_set-01', title: 'Sét', video_url: 'https://old.test/set-01/set.mp4' });
+  const other = JSON.stringify({ video_id: 'upload_mine', video_url: '/api/video/upload_mine' });
+  const items: Record<string, string> = {
+    'cheat_clip_cache_upload_set-01_30s': stale,
+    'cheat_clip_cache_upload_set-01_60s': '{broken',
+    'cheat_clip_cache_upload_mine_30s': other,
+    'cheat_clip_ts_upload_set-01_30s': '2026-12-10',
+  };
+  const before = { ...items };
+  // Object.keys(localStorage) lists the stored keys; the methods live on the prototype.
+  const storage = Object.assign(Object.create({
+    getItem: (k: string) => storage[k] ?? null,
+    setItem: (k: string, v: string) => { storage[k] = v; },
+  }), items) as Storage;
+  refreshHistoryUrls(storage);
+  assert.deepEqual(JSON.parse(storage['cheat_clip_cache_upload_set-01_30s']),
+    { video_id: 'upload_set-01', title: 'Sét', video_url: '/demo/set-01/set.mp4?v=2' });
+  for (const k of Object.keys(before).slice(1)) assert.equal(storage[k], before[k]);
 });
 
 test('every set in the manifest has a poster and a recording that matches its card', () => {

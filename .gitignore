@@ -55,6 +55,8 @@ backend/temp_clips/
 backend/exports/
 *.ass
 *.mp4
+# Demo site: the only videos kept in git
+!public/demo/**/set.mp4
 *.m4a
 *.webm
 *.mkv
