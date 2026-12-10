@@ -131,7 +131,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               <LanguageSwitcher />
 
               <a
-                href="https://tako.id/johansa"
+                href="https://linktr.ee/r.enno__"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="header-nav-btn support-btn"

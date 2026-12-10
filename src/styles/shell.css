@@ -317,7 +317,8 @@
   font: 400 14px/1.5 var(--font-sans);
   color: var(--ink-muted);
 }
-.app-footer-inner { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-5); }
+.app-footer-inner { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-5); }
+.app-footer-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-5); }
 .app-footer-credit {
   color: var(--link) !important; /* beats the hover handler's inline colour */
   font-weight: 700;
