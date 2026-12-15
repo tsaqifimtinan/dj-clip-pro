@@ -255,3 +255,35 @@ def test_promotion_rule(tmp_path):
     assert reg.active(reg.load(registry))["version"] == "a"
     reg.promote("c", not_worse_online=True, path=registry)
     assert [e["version"] for e in reg.load(registry) if e["active"]] == ["c"]
+
+
+# ---- set_id migration ----
+
+def test_migrate_set_ids_merges_upload_pair(tmp_path):
+    import migrate_set_ids as mig
+    logs, labels, sha = tmp_path / "logs", tmp_path / "labels", "ab" * 32
+    new = f"upload_{sha[:12]}"
+    for run, old in ((RUN, "upload_1111_set"), ("r_2026-12-14T11-00-00Z_bbbb", "upload_2222_set")):
+        make_run(logs, run, old, "v", [(1, 10.0, 30.0)])
+        mf = logs / "runs" / run / "manifest.json"
+        mf.write_text(json.dumps({**json.loads(mf.read_text()), "source_kind": "upload", "audio_sha256": sha}))
+        write_events(logs, [ev("clip_keep", 1, run=run, set_id=old, clip=clip(1, 1, 10.0, 30.0, run=run))])
+    write_events(logs, [ev("run_viewed", 2, set_id="other", n_shown=1)])
+    labels.mkdir()
+    manual = {"origin": "manual", "start": 10.0, "end": 30.0, "quality": 3, "note": "hand"}
+    posted = {"id": "p1", "origin": "posted_clip", "start": 50.0, "end": 70.0, "quality": 3, "url": "https://x/1"}
+    (labels / "upload_1111_set.json").write_text(json.dumps({"set_id": "upload_1111_set", "labels": [
+        manual, {"id": f"{RUN}:1", "origin": "app_reject", "quality": 0, "start": 10.0, "end": 30.0}]}))
+    (labels / "upload_2222_set.json").write_text(json.dumps({"set_id": "upload_2222_set", "labels": [manual, posted]}))
+
+    mig.migrate(logs, labels, dry_run=True)
+    assert len(list(labels.iterdir())) == 2                                   # dry run writes nothing
+    assert mig.migrate(logs, labels, dry_run=False) == {"upload_1111_set": new, "upload_2222_set": new}
+    assert [p.name for p in labels.iterdir()] == [f"{new}.json"]
+    doc = json.loads((labels / f"{new}.json").read_text())
+    assert doc["set_id"] == new and doc["labels"][:2] == [manual, posted]    # protected: verbatim, once
+    assert doc["conflicts"][0]["conflicts_with"] == ["manual@10.0-30.0"]     # app reject vs manual good
+    events, _ = ltl.load_events(logs)
+    assert sorted(e["set_id"] for e in events) == ["other", new, new]
+    assert {json.loads(p.read_text())["set_id"] for p in (logs / "runs").glob("*/manifest.json")} == {new}
+    assert mig.migrate(logs, labels, dry_run=False) == {}                     # second run: nothing to do

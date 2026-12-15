@@ -68,9 +68,9 @@ def test_logging_on_off_is_byte_identical_and_writes_run(upload, tmp_path, monke
     assert run_id.startswith("r_") and len(run_id.rsplit("_", 1)[1]) == 4
     run = runs / run_id
     manifest = json.loads((run / "manifest.json").read_text())
-    assert manifest["run_id"] == run_id and manifest["set_id"] == upload.stem
     assert manifest["config_hash"] == config_hash(DjConfig(**manifest["config"]))
     assert len(manifest["audio_sha256"]) == 64
+    assert manifest["run_id"] == run_id and manifest["set_id"] == on["set_id"] == f"upload_{manifest['audio_sha256'][:12]}"
 
     shown = json.loads((run / "shown.json").read_text())
     clips = on["clips"]
@@ -88,6 +88,23 @@ def test_logging_on_off_is_byte_identical_and_writes_run(upload, tmp_path, monke
     assert sum(r["shown"] for r in rows) == len(clips)
     assert all(r["rank"] is None for r in rows if not r["shown"])
     assert {"f_low_db", "f_jump_db", "f_build_rise", "f_audio_score", "f_kind"} <= rows[0].keys()
+
+
+def test_reupload_of_same_file_keeps_set_id(upload, tmp_path, monkeypatch):
+    from backend.routers.dj_analyze import _features_path
+    monkeypatch.setenv("TELEMETRY_DIR", str(tmp_path))
+    monkeypatch.setenv("TELEMETRY_ENABLED", "1")
+    again = upload.with_name("upload_0a0a0a0a0a_runlog_test.wav")   # same bytes, new upload prefix
+    shutil.copy(upload, again)
+    try:
+        first, second = _analyze(upload), _analyze(again)
+    finally:
+        again.unlink(missing_ok=True)
+        _features_path(again.stem).unlink(missing_ok=True)
+    assert first["video_id"] != second["video_id"]
+    assert first["set_id"] == second["set_id"] and first["set_id"].startswith("upload_")
+    manifests = [json.loads((tmp_path / "runs" / r["run_id"] / "manifest.json").read_text()) for r in (first, second)]
+    assert {m["set_id"] for m in manifests} == {first["set_id"]}
 
 
 def test_logging_failure_never_breaks_analysis(upload, tmp_path, monkeypatch):

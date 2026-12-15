@@ -56,7 +56,7 @@ def git_commit() -> str | None:
         return None
 
 
-def _sha256(path: Path | None) -> str | None:
+def sha256_file(path: Path | None) -> str | None:
     if path is None or not path.is_file():
         return None
     with path.open("rb") as fh:
@@ -82,20 +82,20 @@ def _write_candidates(folder: Path, rows: list[dict]) -> str:
     return name
 
 
-def write_run(*, set_id: str, source_kind: str, audio_path: Path | None, features: SetFeatures,
+def write_run(*, set_id: str, source_kind: str, audio_sha256: str | None, features: SetFeatures,
               cfg: DjConfig, cands: Candidates, moments: list[Moment],
               timings_ms: dict[str, int | None]) -> str | None:
     """Write one run folder atomically. Returns run_id, or None when disabled or on any failure (never raises)."""
     if not enabled():
         return None
     try:
-        return _write_run(set_id, source_kind, audio_path, features, cfg, cands, moments, timings_ms)
+        return _write_run(set_id, source_kind, audio_sha256, features, cfg, cands, moments, timings_ms)
     except Exception:
         logger.warning("Run log not written; analysis result is unaffected", exc_info=True)
         return None
 
 
-def _write_run(set_id: str, source_kind: str, audio_path: Path | None, features: SetFeatures, cfg: DjConfig,
+def _write_run(set_id: str, source_kind: str, audio_sha256: str | None, features: SetFeatures, cfg: DjConfig,
                cands: Candidates, moments: list[Moment], timings_ms: dict[str, int | None]) -> str:
     now = datetime.now(timezone.utc)
     run_id = new_run_id(now)
@@ -116,7 +116,7 @@ def _write_run(set_id: str, source_kind: str, audio_path: Path | None, features:
     manifest = {
         "run_id": run_id,
         "set_id": set_id,
-        "audio_sha256": _sha256(audio_path),
+        "audio_sha256": audio_sha256,
         "duration_s": round(features.duration, 2),
         "source_kind": source_kind,
         "detector_version": DETECTOR_VERSION,

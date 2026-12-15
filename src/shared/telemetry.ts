@@ -98,15 +98,15 @@ export function trackClip<T extends ClipEvent['type']>(
 ): void {
   const ref = clipRef(result, clip);
   if (!ref || !result?.run_id) return;
-  track({ type, run_id: result.run_id, set_id: result.video_id, clip: ref, ...(extra[0] ?? {}) } as TelemetryEventInput);
+  track({ type, run_id: result.run_id, set_id: result.set_id ?? result.video_id, clip: ref, ...(extra[0] ?? {}) } as TelemetryEventInput);
 }
 
 export function trackRunViewed(result: AnalyzeResponse | null): void {
-  if (result?.run_id) track({ type: 'run_viewed', run_id: result.run_id, set_id: result.video_id, n_shown: result.clips.length });
+  if (result?.run_id) track({ type: 'run_viewed', run_id: result.run_id, set_id: result.set_id ?? result.video_id, n_shown: result.clips.length });
 }
 
 export function trackManualAdd(result: AnalyzeResponse | null, start: number, end: number): void {
-  if (result?.run_id) track({ type: 'manual_clip_add', run_id: result.run_id, set_id: result.video_id, start, end });
+  if (result?.run_id) track({ type: 'manual_clip_add', run_id: result.run_id, set_id: result.set_id ?? result.video_id, start, end });
 }
 
 /** Test hook: the queued events (read-only copy). */

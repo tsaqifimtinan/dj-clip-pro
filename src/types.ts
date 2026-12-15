@@ -71,6 +71,7 @@ export interface AnalyzeResponse {
   source_width?: number;     // 'local': video size; absent = audio-only
   source_height?: number;
   run_id?: string | null;    // DJ: run log id; absent = this analysis wasn't logged (telemetry off)
+  set_id?: string | null;    // DJ: telemetry set id (uploads: hash of the audio, stable across re-uploads)
 }
 
 export type AspectRatioOption = '9:16' | '1:1' | '4:3' | '16:9' | '16:9_landscape';

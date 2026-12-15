@@ -14,7 +14,7 @@ from backend.services.dj_audio_service import (
     AudioDecodeError, DjConfig, Moment, NoMomentsFound, compute_features, energy_curve, extract_audio,
     heatmap_bonus, load_features, pick_moments, save_features, score_bars,
 )
-from backend.services.telemetry.run_artifacts import write_run
+from backend.services.telemetry.run_artifacts import sha256_file, write_run
 from backend.services.gdrive_service import download_google_drive_video, is_google_drive_url
 from backend.services.youtube_service import download_youtube_audio_file, fetch_video_metadata
 from backend.utils.sse import _sse
@@ -171,8 +171,11 @@ async def _run(request: AnalyzeRequest) -> AsyncIterator[str]:
             lambda: [measure_clip_gain(native, m.start, m.end - m.start) for m in moments])
         gains = [r["gain_db"] if r else None for r in results]
 
+    sha = await asyncio.to_thread(sha256_file, audio_src)
+    # Every upload gets a fresh upload_<random>_ name; the audio hash gives one set_id per file across uploads.
+    set_id = f"upload_{sha[:12]}" if source_type == "upload" and sha else video_id
     run_id = await asyncio.to_thread(
-        write_run, set_id=video_id, source_kind=source_type, audio_path=audio_src, features=features,
+        write_run, set_id=set_id, source_kind=source_type, audio_sha256=sha, features=features,
         cfg=cfg, cands=cands, moments=moments, timings_ms=timings_ms)
 
     result = AnalyzeResponse(
@@ -180,7 +183,7 @@ async def _run(request: AnalyzeRequest) -> AsyncIterator[str]:
         heatmap=[HeatmapPoint(**p) for p in energy_curve(features)],
         summary=_summary(moments), clips=[_to_clip(m, g, i) for i, (m, g) in enumerate(zip(moments, gains), 1)], transcript=[],
         model=ENGINE, video_url=video_url, source_type=source_type,
-        source_width=width, source_height=height, run_id=run_id,
+        source_width=width, source_height=height, run_id=run_id, set_id=set_id,
     )
     logger.info(f"DJ analysis: {video_id} bpm={features.bpm:.1f} moments={len(moments)} heat_blend={bonus is not None}")
     yield _sse({"done": True, "result": result.model_dump()})

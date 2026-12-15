@@ -98,3 +98,4 @@ class AnalyzeResponse(BaseModel):
     source_width: Optional[int] = None    # "local" sources: video size; None = audio-only
     source_height: Optional[int] = None
     run_id: Optional[str] = None          # DJ mode: run log folder (data/logs/runs/<run_id>); None = not logged
+    set_id: Optional[str] = None          # DJ mode: telemetry set id (uploads: upload_<audio sha256[:12]>); None = use video_id
