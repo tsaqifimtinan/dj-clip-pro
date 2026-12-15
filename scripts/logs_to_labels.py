@@ -4,8 +4,9 @@
 usage: python scripts/logs_to_labels.py [--since YYYY-MM-DD] [--dry-run] [--logs data/logs] [--labels data/labels]
 
 Reads <logs>/events/*.jsonl, dedupes by event_id, resolves each (set_id, clip_id) to one label and merges it into
-<labels>/<set_id>.json. Labels whose origin is not app_* (manual, posted_clip, ...) are never changed: an app label
-that disagrees with one is written next to it with `conflicts_with` and listed under `conflicts`. App labels are
+<labels>/<set_id>.json. Only labels whose origin is one this script writes (APP_ORIGINS) are rebuilt; every other
+label (manual, posted_clip, no origin, anything unknown) is never changed: an app label that disagrees with one is
+written next to it with `conflicts_with` and listed under `conflicts`. App labels are
 rebuilt from the events on every run, so running twice gives the same file.
 
 Label: {id, origin, signal, quality (0-3, null = boundary-only), weight, start, end, detector_start, detector_end,
@@ -29,6 +30,9 @@ QUICK_SKIP_S = 3.0          # a preview stopped before this many seconds is a we
 BOUNDARY_REASONS = {"bad_start", "bad_end"}     # right moment, wrong edges: boundary label, not a ranking negative
 CONFLICT_IOU = 0.5          # app and protected labels overlapping this much describe the same moment
 BOUNDARY_TOL_S = 2.0        # boundary-only labels conflict when the edges differ by more (|ds| + |de|)
+# Exactly the origins resolve_clip/derive_labels write (docs/TELEMETRY_PLAN.md §4). An allowlist, not a prefix:
+# a label this script didn't write is never rebuilt or dropped, whatever its origin says.
+APP_ORIGINS = frozenset({"app_export", "app_keep", "app_reject", "app_trim", "app_manual"})
 
 Label = dict[str, Any]
 
@@ -128,7 +132,7 @@ def derive_labels(events: list[dict]) -> dict[str, list[Label]]:
 
 
 def is_app(label: Label) -> bool:
-    return str(label.get("origin", "")).startswith("app_")
+    return label.get("origin") in APP_ORIGINS
 
 
 def _ref(p: Label) -> str:

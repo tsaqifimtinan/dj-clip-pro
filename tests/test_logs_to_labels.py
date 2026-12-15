@@ -118,6 +118,8 @@ def test_manual_labels_untouched_and_conflicts_flagged(logs, tmp_path):
         {"id": "m1", "origin": "manual", "start": 200.0, "end": 230.0, "quality": 3, "note": "real drop"},  # vs reject (cand 2)
         {"origin": "posted_clip", "start": 300.0, "end": 330.0, "quality": 3, "url": "https://x/1"},      # agrees with keep
         {"id": "m3", "origin": "manual", "start": 5000.0, "end": 5030.0, "quality": 0},                   # nothing near it
+        {"id": "x1", "origin": "app_imported", "start": 6000.0, "end": 6030.0, "quality": 3},             # unknown app_*
+        {"id": "x2", "start": 7000.0, "end": 7030.0, "quality": 3},                                       # no origin
     ]
     stale_app = {"id": f"{RUN}:2", "origin": "app_keep", "quality": 2, "start": 200.0, "end": 230.0}
     path = labels / f"{SET}.json"
@@ -125,13 +127,19 @@ def test_manual_labels_untouched_and_conflicts_flagged(logs, tmp_path):
 
     ltl.run(logs, labels)
     doc = json.loads(path.read_text())
-    assert doc["labels"][:3] == protected                       # same objects, same order, nothing added to them
+    assert doc["labels"][:5] == protected                       # same objects, same order, nothing added to them
     assert doc["notes"] == "hand-made"
     byid = {lab.get("id"): lab for lab in doc["labels"]}
     assert byid[f"{RUN}:2"]["origin"] == "app_reject"           # stale app label rebuilt from events
     assert byid[f"{RUN}:2"]["conflicts_with"] == ["m1"]         # both kept, flagged
     assert "conflicts_with" not in byid[f"{RUN}:3"]
     assert doc["conflicts"] == [{"label": f"{RUN}:2", "origin": "app_reject", "conflicts_with": ["m1"]}]
+
+
+def test_only_app_origins_are_app_owned():
+    assert all(ltl.is_app({"origin": o}) for o in ltl.APP_ORIGINS)
+    assert not any(ltl.is_app(lab) for lab in ({"origin": "manual"}, {"origin": "posted_clip"}, {},
+                                               {"origin": "app_imported"}, {"origin": None}))
 
 
 def test_idempotent(logs, tmp_path):
