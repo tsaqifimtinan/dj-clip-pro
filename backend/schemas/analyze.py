@@ -15,6 +15,8 @@ class ViralClip(BaseModel):
     bpm: Optional[float] = Field(default=None, description="DJ mode only: set tempo")
     kind: Optional[Literal["drop", "build", "peak"]] = Field(default=None, description="DJ mode only: moment type")
     gain_db: Optional[float] = Field(default=None, description="DJ mode only: loudness gain measured on the native-rate audio (YouTube/Drive); None = measure at render time")
+    cand_id: Optional[int] = Field(default=None, description="DJ mode only: candidate id in the run log (bar index)")
+    rank: Optional[int] = Field(default=None, description="DJ mode only: 1-based position in the detector's list (= shown.json rank)")
 
 class ViralClipGemini(BaseModel):
     title: str = Field(description="Catchy clip title, max 8 words, in the EXACT SAME LANGUAGE as the video transcript (STRICT ZERO-TRANSLATION RULE: English is English, Indonesian is Indonesian, Spanish is Spanish). NEVER use first-person pronouns ('I', 'me', 'my', 'myself', 'aku', 'saya'). Attribute to the person speaking by name, host/guest title, or use third-person objective framing so it does not look like the user's opinion.")
@@ -95,3 +97,5 @@ class AnalyzeResponse(BaseModel):
     source_type: Optional[str] = "youtube"
     source_width: Optional[int] = None    # "local" sources: video size; None = audio-only
     source_height: Optional[int] = None
+    run_id: Optional[str] = None          # DJ mode: run log folder (data/logs/runs/<run_id>); None = not logged
+    set_id: Optional[str] = None          # DJ mode: telemetry set id (uploads: upload_<audio sha256[:12]>); None = use video_id

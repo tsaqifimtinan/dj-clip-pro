@@ -9,7 +9,6 @@
   width: 100%;
   max-width: 680px;
   padding: 1.75rem;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85), 0 0 25px rgba(255, 0, 255, 0.12);
   animation: modalScaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   display: flex;
   flex-direction: column;
@@ -24,7 +23,7 @@
 
 .title {
   font-size: 1.2rem;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-weight: 700;
   margin: 0;
   color: var(--text-primary);
@@ -34,7 +33,7 @@
   font-size: 0.8rem;
   color: var(--text-muted);
   margin: 0.3rem 0 0 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
 }
 
 .closeBtn {
@@ -66,22 +65,21 @@
 
 .overallBar {
   height: 8px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--surface-muted);
   overflow: hidden;
 }
 
 .overallFill {
   height: 100%;
-  background: var(--gradient-primary);
+  background: var(--accent);
   transition: width 0.35s ease;
-  box-shadow: 0 0 12px var(--primary-glow);
 }
 
 .overallMeta {
   display: flex;
   justify-content: space-between;
   font-size: 0.75rem;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   color: var(--text-muted);
   margin-top: 0.45rem;
 }
@@ -108,7 +106,7 @@
 }
 
 .itemRow:hover {
-  border-color: rgba(255, 255, 255, 0.2);
+  border-color: var(--line);
 }
 
 .itemColTitle {
@@ -121,7 +119,7 @@
 .itemNum {
   font-size: 0.75rem;
   font-weight: 700;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   color: var(--primary);
 }
 
@@ -144,20 +142,20 @@
 .statusBadge {
   font-size: 0.7rem;
   font-weight: 700;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   padding: 0.2rem 0.55rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .badgePending {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface-muted);
   border: 1px solid var(--border-color);
   color: var(--text-muted);
 }
 
 .badgeActive {
-  background: rgba(255, 0, 255, 0.12);
+  background: var(--surface-muted);
   border: 1px solid var(--primary);
   color: var(--primary);
   animation: pulse 1.5s infinite;
@@ -183,13 +181,12 @@
 
 .btnDownloadClip {
   background: var(--status-success);
-  color: #000;
+  color: var(--on-fill);
   text-decoration: none;
   font-size: 0.72rem;
   font-weight: 700;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   padding: 0.2rem 0.55rem;
-  box-shadow: 0 0 10px var(--status-success-glow);
   transition: var(--transition-fast);
 }
 
@@ -209,7 +206,7 @@
   background: var(--status-warning-bg);
   border: 1px solid var(--status-warning);
   color: var(--status-warning);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 0.68rem;
   font-weight: 700;
   padding: 2px 8px;
@@ -218,13 +215,12 @@
 }
 
 .retrySingleBtn:hover {
-  background: rgba(245, 158, 11, 0.25);
-  box-shadow: 0 0 8px var(--status-warning-glow);
+  background: var(--surface-muted);
 }
 
 .errorMsgBox {
   font-size: 0.68rem;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   color: var(--status-error);
   max-width: 300px;
   line-height: 1.3;
@@ -249,13 +245,12 @@
 .retryAllBtn {
   background: var(--status-warning);
   border: 1px solid var(--status-warning);
-  color: #000;
-  font-family: var(--font-mono);
+  color: var(--on-fill);
+  font-family: var(--font-sans);
   font-weight: 800;
   font-size: 0.75rem;
   padding: 0.5rem 1rem;
   cursor: pointer;
-  box-shadow: 0 0 12px var(--status-warning-glow);
   transition: var(--transition-fast);
 }
 
@@ -266,13 +261,12 @@
 .zipDownloadBtn {
   padding: 0.5rem 1.15rem;
   font-size: 0.8rem;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-weight: 700;
   text-decoration: none;
-  background: var(--gradient-primary);
-  border: 1px solid var(--primary);
-  color: #fff;
-  box-shadow: 0 0 14px var(--primary-glow);
+  background: var(--accent);
+  border: none;
+  color: var(--on-accent);
   transition: var(--transition-fast);
 }
 
@@ -284,7 +278,7 @@
   background: var(--bg-surface-elevated);
   border: 1px solid var(--border-color);
   color: var(--text-primary);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 0.78rem;
   font-weight: 600;
   padding: 0.5rem 1rem;
@@ -302,6 +296,22 @@
   align-items: center;
   gap: 0.6rem;
   font-size: 0.78rem;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   color: var(--text-muted);
 }
+
+/* --- Studio Utility overrides ------------------------------------------------ */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 0; }
+.title { font: 700 24px/1.5 var(--font-sans); color: var(--ink); text-transform: none; letter-spacing: 0; }
+.subtitle, .overallMeta, .inProgressHint { color: var(--ink); }
+.overallBar, .overallBarWrap { height: 8px; background: var(--surface-muted); border: none; border-radius: 0; }
+.overallFill { background: var(--accent); }
+.statusBadge { font: 700 14px/1.5 var(--font-sans); padding: .14em .85em; border: none !important; color: var(--on-fill) !important; text-transform: none; letter-spacing: 0; }
+.badgeSuccess { background: var(--fill-malachite); }
+.badgeActive { background: var(--fill-antarctica); }
+.badgePending { background: var(--surface-muted); color: var(--ink) !important; }
+.badgeError { background: var(--error-soft); color: var(--error) !important; }
+.errorMsgBox, .itemErrorCol { background: var(--error-soft); color: var(--error); border: none; }
+.itemRow { background: var(--surface-muted); border: none; }
+.zipDownloadBtn { background: var(--accent); color: var(--on-accent); border: none; }
+.btnDownloadClip, .retryAllBtn, .retrySingleBtn, .closeBtn, .closeStudioBtn { background: transparent; border: 2px solid var(--ink); color: var(--ink); }

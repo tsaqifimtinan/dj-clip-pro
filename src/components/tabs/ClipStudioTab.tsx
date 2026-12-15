@@ -61,9 +61,8 @@ export const ClipStudioTab: React.FC<ClipStudioTabProps> = ({
           style={{
             padding: '2.5rem 2rem',
             textAlign: 'center',
-            background: 'linear-gradient(180deg, rgba(20, 15, 30, 0.95), rgba(10, 8, 16, 0.98))',
-            border: '1.5px solid rgba(217, 70, 239, 0.4)',
-            boxShadow: '0 0 30px rgba(217, 70, 239, 0.2)',
+            background: 'var(--fill-lavender)',
+            border: '1.5px solid var(--line)',
             maxWidth: '680px',
             margin: '2rem auto',
           }}
@@ -75,11 +74,10 @@ export const ClipStudioTab: React.FC<ClipStudioTabProps> = ({
               justifyContent: 'center',
               width: '64px',
               height: '64px',
-              borderRadius: '50%',
-              background: 'rgba(217, 70, 239, 0.15)',
-              border: '1px solid #d946ef',
+              borderRadius: 0,
+              background: 'var(--surface-muted)',
+              border: '1px solid var(--ink)',
               marginBottom: '1.25rem',
-              boxShadow: '0 0 15px rgba(217, 70, 239, 0.4)',
             }}
           >
             <Wrench size={32} color="#d946ef" />
@@ -87,18 +85,18 @@ export const ClipStudioTab: React.FC<ClipStudioTabProps> = ({
           <h3
             style={{
               fontSize: '1.25rem',
-              fontFamily: 'var(--font-mono)',
+              fontFamily: 'var(--font-sans)',
               fontWeight: 800,
-              color: '#fff',
+              color: 'var(--ink)',
               marginBottom: '0.8rem',
-              letterSpacing: '0.04em',
+              letterSpacing: 0,
             }}
           >
             🛠️ FITUR AUTO CLIPPER SEDANG DALAM PENINGKATAN
           </h3>
           <p
             style={{
-              color: '#cbd5e1',
+              color: 'var(--ink)',
               fontSize: '0.92rem',
               lineHeight: 1.6,
               maxWidth: '540px',
@@ -110,9 +108,9 @@ export const ClipStudioTab: React.FC<ClipStudioTabProps> = ({
           <div
             style={{
               padding: '1rem',
-              background: 'rgba(217, 70, 239, 0.08)',
-              border: '1px solid rgba(217, 70, 239, 0.3)',
-              color: '#f8fafc',
+              background: 'var(--surface-muted)',
+              border: '1px solid var(--line)',
+              color: 'var(--ink)',
               fontSize: '0.85rem',
               lineHeight: 1.5,
               maxWidth: '540px',
@@ -138,7 +136,7 @@ export const ClipStudioTab: React.FC<ClipStudioTabProps> = ({
               style={{
                 padding: '0.65rem 1.6rem',
                 background: 'var(--primary)',
-                color: '#000',
+                color: 'var(--on-fill)',
                 fontWeight: 800,
                 fontSize: '0.88rem',
               }}
@@ -156,7 +154,7 @@ export const ClipStudioTab: React.FC<ClipStudioTabProps> = ({
                 alignItems: 'center',
                 justifyContent: 'center',
                 minHeight: '360px',
-                color: '#888',
+                color: 'var(--ink-muted)',
               }}
             >
               <span className="pulsing-text">Loading Studio Engine...</span>

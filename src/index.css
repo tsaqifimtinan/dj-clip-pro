@@ -29,3 +29,9 @@
 
 /* Modals & Precision Tools */
 @import "./styles/trimmer-modal.css";
+
+/* Studio Utility shell + Step 01 (loaded last) */
+@import "./styles/shell.css";
+
+/* Studio Utility steps 02/03, modals, menus, progress, states */
+@import "./styles/system.css";

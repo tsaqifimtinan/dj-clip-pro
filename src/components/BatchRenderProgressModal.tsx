@@ -52,7 +52,7 @@ export const BatchRenderProgressModal: React.FC<BatchRenderProgressModalProps> =
               className={styles.closeBtn}
               onClick={onCancel}
               title={t.batchProgress.cancelRender || "Batal Render"}
-              style={{ color: '#f87171' }}
+              style={{ color: 'var(--error)' }}
             >
               ✕
             </button>
@@ -81,7 +81,7 @@ export const BatchRenderProgressModal: React.FC<BatchRenderProgressModalProps> =
                 <span className={styles.itemNum}>#{idx + 1}</span>
                 <span className={styles.itemText}>{clip.title}</span>
                 {clip.step_detail && (
-                  <span style={{ fontSize: '0.66rem', color: '#ff7e5f', marginTop: '2px', display: 'block' }}>
+                  <span style={{ fontSize: '0.66rem', color: 'var(--error)', marginTop: '2px', display: 'block' }}>
                     &gt;_ {clip.step_detail}
                   </span>
                 )}
@@ -120,7 +120,7 @@ export const BatchRenderProgressModal: React.FC<BatchRenderProgressModalProps> =
                   </div>
                 )}
                 {clip.status === 'cancelled' && (
-                  <span className={`${styles.statusBadge} ${styles.badgeError}`} style={{ borderColor: '#ef4444', color: '#f87171' }}>
+                  <span className={`${styles.statusBadge} ${styles.badgeError}`} style={{ borderColor: 'var(--error)', color: 'var(--error)' }}>
                     {t.batchProgress.statusCancelled || '[x] Dibatalkan'}
                   </span>
                 )}
@@ -203,13 +203,13 @@ export const BatchRenderProgressModal: React.FC<BatchRenderProgressModalProps> =
                   type="button"
                   onClick={onCancel}
                   style={{
-                    background: 'linear-gradient(135deg, #dc2626 0%, #991b1b 100%)',
-                    border: '1px solid #ef4444',
-                    color: '#fff',
+                    background: 'var(--error)',
+                    border: '1px solid var(--error)',
+                    color: 'var(--ink)',
                     fontWeight: 700,
                     fontSize: '0.8rem',
                     padding: '0.45rem 0.9rem',
-                    borderRadius: '6px',
+                    borderRadius: 0,
                     cursor: 'pointer',
                     whiteSpace: 'nowrap',
                     flexShrink: 0,

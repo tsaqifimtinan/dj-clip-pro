@@ -3,152 +3,15 @@
    Replaces inline style={{ }} patterns throughout App.tsx & components
    ========================================================================== */
 
-/* --------------------------------------------------------------------------
-   APP HEADER — Logo, Prompt Marker, Pro Badge, Status Dot
-   -------------------------------------------------------------------------- */
-
-.prompt-marker {
-  color: var(--primary);
-  font-family: var(--font-mono);
-  font-weight: 900;
-  font-size: 1.45rem;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  user-select: none;
-  text-shadow: 0 0 10px rgba(255, 0, 255, 0.45);
-  margin-right: 0.1rem;
-}
-
-.logo-title {
-  font-family: var(--font-mono) !important;
-  font-size: 1.35rem;
-  font-weight: 900;
-  color: var(--text-primary);
-  letter-spacing: -0.02em;
-  margin: 0;
-  display: inline-flex;
-  align-items: center;
-}
-
-.logo-title-separator {
-  color: var(--text-muted);
-  font-weight: 500;
-  margin: 0 0.35rem;
-}
-
-.pro-badge {
-  background: rgba(255, 0, 255, 0.1);
-  border: 1px solid var(--primary);
-  color: var(--primary);
-  font-family: var(--font-mono);
-  font-weight: 800;
-  font-size: 0.7rem;
-  padding: 0.15rem 0.45rem;
-  display: inline-flex;
-  align-items: center;
-}
-
-.status-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  background: var(--primary);
-  box-shadow: 0 0 10px var(--primary);
-  flex-shrink: 0;
-}
-
-.header-subtitle {
-  font-family: var(--font-mono) !important;
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  margin-top: 0.25rem;
-}
-
-.logo-title-row {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  flex-wrap: wrap;
-}
-
-/* --------------------------------------------------------------------------
-   HEADER NAV BUTTONS — Base, Cookie active/inactive, Clear, Update, Support
-   -------------------------------------------------------------------------- */
-
-/* Base header button — all share this */
-.header-nav-btn {
-  padding: 0.45rem 0.85rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-  font-family: var(--font-mono);
-  background: #0d0d14;
-  border: 1px solid #272238;
-  color: var(--text-secondary);
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.header-nav-btn:hover {
-  border-color: var(--primary);
-  color: var(--primary);
-}
-
-.header-nav-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-/* Cookies button — active (has cookies set) */
-.header-nav-btn.cookies-active {
-  background: rgba(34, 197, 94, 0.12);
-  border: 1px solid rgba(34, 197, 94, 0.45);
-  color: #4ade80;
-  box-shadow: 0 0 10px rgba(34, 197, 94, 0.15);
-}
-
-.header-nav-btn.cookies-active:hover {
-  border-color: #4ade80;
-  color: #4ade80;
-}
-
-/* Support / donate button */
-.header-nav-btn.support-btn {
-  background: rgba(255, 0, 255, 0.08);
-  border: 1px solid var(--primary);
-  color: var(--primary);
-  text-decoration: none;
-}
-
-.header-nav-btn.support-btn:hover {
-  background: rgba(255, 0, 255, 0.18);
-  box-shadow: 0 0 12px rgba(255, 0, 255, 0.3);
-}
-
 /* Cookie status indicator */
 .cookie-status-icon {
   font-size: 0.85rem;
-  color: #22c55e;
+  color: var(--ink);
 }
 
 .cookie-status-icon.inactive {
   opacity: 0.5;
   color: inherit;
-}
-
-/* --------------------------------------------------------------------------
-   WORKFLOW TAB COUNTER BADGES
-   -------------------------------------------------------------------------- */
-
-.workflow-tab-count {
-  background: rgba(0, 255, 102, 0.15);
-  color: var(--neon-green);
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 0.1rem 0.4rem;
 }
 
 /* --------------------------------------------------------------------------
@@ -159,7 +22,7 @@
 .virality-mini-badge {
   font-size: 0.68rem;
   font-weight: 800;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   padding: 0.08rem 0.38rem;
   white-space: nowrap;
   flex-shrink: 0;
@@ -167,29 +30,26 @@
 
 .virality-mini-badge.score-high {
   color: var(--neon-green);
-  background: rgba(0, 255, 102, 0.14);
+  background: var(--surface-muted);
   border: 1.5px solid var(--neon-green);
-  box-shadow: 0 0 8px rgba(0, 255, 102, 0.4);
 }
 
 .virality-mini-badge.score-mid {
   color: var(--neon-cyan);
-  background: rgba(0, 240, 255, 0.14);
+  background: var(--surface-muted);
   border: 1.5px solid var(--neon-cyan);
-  box-shadow: 0 0 8px rgba(0, 240, 255, 0.4);
 }
 
 .virality-mini-badge.score-low {
-  color: #ff1e27;
-  background: rgba(255, 30, 39, 0.14);
-  border: 1.5px solid #ff1e27;
-  box-shadow: 0 0 8px rgba(255, 30, 39, 0.4);
+  color: var(--error);
+  background: var(--error-soft);
+  border: 1.5px solid var(--error);
 }
 
 /* Timestamp under mini-badge */
 .virality-mini-ts {
   color: var(--text-muted);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 0.68rem;
   white-space: nowrap;
   cursor: pointer;
@@ -199,7 +59,7 @@
 
 .virality-mini-ts:hover {
   color: var(--neon-cyan);
-  background: rgba(0, 240, 255, 0.1);
+  background: var(--surface-muted);
 }
 
 /* Sidebar clip item layout */
@@ -233,35 +93,33 @@
 }
 
 .clip-dl-btn.state-idle {
-  background: rgba(0, 229, 255, 0.15);
-  border: 1px solid #00e5ff;
-  color: #00e5ff;
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+  color: var(--ink);
   cursor: pointer;
 }
 
 .clip-dl-btn.state-idle:hover {
-  background: rgba(0, 229, 255, 0.28);
-  box-shadow: 0 0 10px rgba(0, 229, 255, 0.4);
+  background: var(--surface-muted);
   cursor: pointer;
 }
 
 .clip-dl-btn.state-ready {
-  background: rgba(0, 255, 102, 0.15);
+  background: var(--surface-muted);
   border: 1px solid var(--neon-green);
   color: var(--neon-green);
   cursor: pointer;
 }
 
 .clip-dl-btn.state-downloading {
-  background: rgba(0, 229, 255, 0.15);
-  border: 1px solid #00e5ff;
-  color: #00e5ff;
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+  color: var(--ink);
   cursor: wait;
 }
 
 .clip-dl-btn.state-ready:hover {
-  background: rgba(0, 255, 102, 0.25);
-  box-shadow: 0 0 10px rgba(0, 255, 102, 0.35);
+  background: var(--surface-muted);
   cursor: pointer;
 }
 
@@ -272,13 +130,12 @@
 .clip-download-progress-card {
   margin-top: 0.55rem;
   padding: 0.55rem 0.75rem;
-  background: #0a0a0f;
-  border: 1px solid rgba(0, 229, 255, 0.35);
+  background: var(--page);
+  border: 1px solid var(--line);
   border-radius: 0;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
   animation: fadeIn 0.2s ease;
 }
 
@@ -294,20 +151,20 @@
   align-items: center;
   gap: 0.35rem;
   font-size: 0.74rem;
-  color: #00e5ff;
+  color: var(--ink);
   font-weight: 700;
 }
 
 .clip-download-progress-card .progress-track {
   width: 100%;
   height: 4px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--surface-muted);
   overflow: hidden;
 }
 
 .clip-download-progress-card .progress-fill-bar {
   height: 100%;
-  background: linear-gradient(90deg, #00e5ff 0%, #00ff66 100%);
+  background: var(--fill-antarctica);
   transition: width 0.3s ease;
 }
 
@@ -315,7 +172,7 @@
   display: flex;
   justify-content: space-between;
   font-size: 0.7rem;
-  color: #94a3b8;
+  color: var(--ink);
 }
 
 /* --------------------------------------------------------------------------
@@ -334,22 +191,22 @@
    -------------------------------------------------------------------------- */
 
 .copy-title-btn {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface-muted);
   border: 1px solid var(--border-color);
   color: var(--text-secondary);
   padding: 0.2rem 0.55rem;
   font-size: 0.72rem;
   font-weight: 600;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   cursor: pointer;
   transition: var(--transition-smooth);
   flex-shrink: 0;
 }
 
 .copy-title-btn:hover {
-  background: rgba(168, 85, 247, 0.15);
+  background: var(--surface-muted);
   color: var(--primary);
-  border-color: rgba(168, 85, 247, 0.3);
+  border-color: var(--line);
 }
 
 /* --------------------------------------------------------------------------
@@ -359,11 +216,10 @@
 .studio-tab-preview-title {
   color: var(--primary);
   font-weight: 800;
-  text-shadow: 0 0 10px var(--primary);
 }
 
 .studio-tab-preview-name {
-  color: #ffffff;
+  color: var(--ink);
   font-weight: 600;
   font-size: 0.88rem;
 }
@@ -410,7 +266,7 @@
 
 .row-divider {
   height: 1px;
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--surface-muted);
   margin: 0.15rem 0;
 }
 
@@ -448,7 +304,7 @@
 .summary-label {
   font-size: 0.72rem;
   color: var(--text-muted);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
 }
 
 .summary-row-header {

@@ -289,7 +289,7 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({ isOpen, onClose 
               ) : info?.update_available ? (
                 <div className={styles.availableCard}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <span style={{ fontSize: '1.2rem', fontFamily: 'var(--font-mono)', color: 'var(--status-success)' }}>&gt;</span>
+                    <span style={{ fontSize: '1.2rem', fontFamily: 'var(--font-sans)', color: 'var(--status-success)' }}>&gt;</span>
                     <div>
                       <h4 style={{ margin: 0, fontSize: '0.95rem', color: 'var(--status-success)', fontWeight: 700 }}>
                         {t.updateModal.updateAvailableTitle}

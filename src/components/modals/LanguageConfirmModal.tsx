@@ -29,9 +29,8 @@ export const LanguageConfirmModal: React.FC<LanguageConfirmModalProps> = ({
           maxWidth: '520px',
           textAlign: 'left',
           alignItems: 'stretch',
-          background: '#0a0910',
-          border: '1.5px solid #ff00ff',
-          boxShadow: '0 0 35px rgba(255, 0, 255, 0.35)',
+          background: 'var(--page)',
+          border: '1.5px solid var(--ink)',
         }}
       >
         <div
@@ -39,22 +38,22 @@ export const LanguageConfirmModal: React.FC<LanguageConfirmModalProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            borderBottom: '1px solid #272238',
+            borderBottom: '1px solid var(--line)',
             paddingBottom: '0.75rem',
             marginBottom: '1rem',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <span style={{ color: '#ff1e27', fontFamily: 'var(--font-mono)', fontWeight: 800, fontSize: '1rem' }}>
+            <span style={{ color: 'var(--error)', fontFamily: 'var(--font-sans)', fontWeight: 800, fontSize: '1rem' }}>
               &gt;_
             </span>
             <span
               style={{
-                fontFamily: 'var(--font-mono)',
+                fontFamily: 'var(--font-sans)',
                 fontWeight: 800,
                 fontSize: '0.86rem',
-                color: '#fff',
-                letterSpacing: '0.04em',
+                color: 'var(--ink)',
+                letterSpacing: 0,
               }}
             >
               SYS // KONFIRMASI BAHASA AUDIO VIDEO
@@ -92,11 +91,11 @@ export const LanguageConfirmModal: React.FC<LanguageConfirmModalProps> = ({
           <label
             style={{
               fontSize: '0.75rem',
-              fontFamily: 'var(--font-mono)',
+              fontFamily: 'var(--font-sans)',
               color: 'var(--text-muted)',
               display: 'block',
               marginBottom: '0.5rem',
-              textTransform: 'uppercase',
+              textTransform: 'none',
             }}
           >
             &gt; PILIHAN TARGET BAHASA TRANSKRIP:
@@ -114,19 +113,18 @@ export const LanguageConfirmModal: React.FC<LanguageConfirmModalProps> = ({
                 justifyContent: 'center',
                 gap: '0.5rem',
                 padding: '0.85rem',
-                fontFamily: 'var(--font-mono)',
+                fontFamily: 'var(--font-sans)',
                 fontWeight: 700,
                 fontSize: '0.88rem',
                 cursor: 'pointer',
-                background: transcriptLanguage === 'en' ? 'rgba(255, 0, 255, 0.12)' : '#0d0d14',
-                border: transcriptLanguage === 'en' ? '2px solid #ff00ff' : '1px solid #272238',
-                color: transcriptLanguage === 'en' ? '#ff00ff' : 'var(--text-muted)',
-                boxShadow: transcriptLanguage === 'en' ? '0 0 15px rgba(255, 0, 255, 0.3)' : 'none',
+                background: transcriptLanguage === 'en' ? 'var(--surface-muted)' : 'var(--surface)',
+                border: transcriptLanguage === 'en' ? '2px solid var(--ink)' : '1px solid var(--line)',
+                color: transcriptLanguage === 'en' ? 'var(--link)' : 'var(--text-muted)',
               }}
             >
               <span>[EN]</span>
               <span>ENGLISH</span>
-              {transcriptLanguage === 'en' && <span style={{ color: '#ff00ff', marginLeft: '0.25rem' }}>✓</span>}
+              {transcriptLanguage === 'en' && <span style={{ color: 'var(--link)', marginLeft: '0.25rem' }}>✓</span>}
             </button>
             <button
               type="button"
@@ -140,19 +138,18 @@ export const LanguageConfirmModal: React.FC<LanguageConfirmModalProps> = ({
                 justifyContent: 'center',
                 gap: '0.5rem',
                 padding: '0.85rem',
-                fontFamily: 'var(--font-mono)',
+                fontFamily: 'var(--font-sans)',
                 fontWeight: 700,
                 fontSize: '0.88rem',
                 cursor: 'pointer',
-                background: transcriptLanguage === 'id' ? 'rgba(255, 0, 255, 0.12)' : '#0d0d14',
-                border: transcriptLanguage === 'id' ? '2px solid #ff00ff' : '1px solid #272238',
-                color: transcriptLanguage === 'id' ? '#ff00ff' : 'var(--text-muted)',
-                boxShadow: transcriptLanguage === 'id' ? '0 0 15px rgba(255, 0, 255, 0.3)' : 'none',
+                background: transcriptLanguage === 'id' ? 'var(--surface-muted)' : 'var(--surface)',
+                border: transcriptLanguage === 'id' ? '2px solid var(--ink)' : '1px solid var(--line)',
+                color: transcriptLanguage === 'id' ? 'var(--link)' : 'var(--text-muted)',
               }}
             >
               <span>[ID]</span>
               <span>INDONESIA</span>
-              {transcriptLanguage === 'id' && <span style={{ color: '#ff00ff', marginLeft: '0.25rem' }}>✓</span>}
+              {transcriptLanguage === 'id' && <span style={{ color: 'var(--link)', marginLeft: '0.25rem' }}>✓</span>}
             </button>
           </div>
         </div>
@@ -172,7 +169,7 @@ export const LanguageConfirmModal: React.FC<LanguageConfirmModalProps> = ({
             id="skip-lang-check"
             checked={skipLanguageConfirm}
             onChange={(e) => setSkipLanguageConfirm(e.target.checked)}
-            style={{ width: '16px', height: '16px', accentColor: '#ff00ff', cursor: 'pointer' }}
+            style={{ width: '16px', height: '16px', accentColor: 'var(--link)', cursor: 'pointer' }}
           />
           <label htmlFor="skip-lang-check" style={{ cursor: 'pointer' }}>
             Jangan tampilkan konfirmasi ini lagi (ingat untuk sesi ini)
@@ -184,7 +181,7 @@ export const LanguageConfirmModal: React.FC<LanguageConfirmModalProps> = ({
             type="button"
             className="btn-confirm-cancel"
             onClick={onClose}
-            style={{ padding: '0.65rem 1.25rem', fontFamily: 'var(--font-mono)' }}
+            style={{ padding: '0.65rem 1.25rem', fontFamily: 'var(--font-sans)' }}
           >
             [ BATAL ]
           </button>

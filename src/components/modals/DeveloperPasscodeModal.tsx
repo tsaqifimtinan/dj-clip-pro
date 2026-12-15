@@ -37,9 +37,8 @@ export const DeveloperPasscodeModal: React.FC<DeveloperPasscodeModalProps> = ({
         className="custom-confirm-modal-card"
         style={{
           maxWidth: '440px',
-          background: '#0a0910',
-          border: '1.5px solid #00f0ff',
-          boxShadow: '0 0 30px rgba(0, 240, 255, 0.35)',
+          background: 'var(--page)',
+          border: '1.5px solid var(--line)',
           textAlign: 'left',
         }}
       >
@@ -48,7 +47,7 @@ export const DeveloperPasscodeModal: React.FC<DeveloperPasscodeModalProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            borderBottom: '1px solid #272238',
+            borderBottom: '1px solid var(--line)',
             paddingBottom: '0.75rem',
             marginBottom: '1rem',
           }}
@@ -57,11 +56,11 @@ export const DeveloperPasscodeModal: React.FC<DeveloperPasscodeModalProps> = ({
             <Lock size={16} color="#00f0ff" />
             <span
               style={{
-                fontFamily: 'var(--font-mono)',
+                fontFamily: 'var(--font-sans)',
                 fontWeight: 800,
                 fontSize: '0.9rem',
-                color: '#fff',
-                letterSpacing: '0.04em',
+                color: 'var(--ink)',
+                letterSpacing: 0,
               }}
             >
               VERIFIKASI AKSES
@@ -99,10 +98,10 @@ export const DeveloperPasscodeModal: React.FC<DeveloperPasscodeModalProps> = ({
             style={{
               width: '100%',
               padding: '0.65rem 0.8rem',
-              background: '#12111a',
-              border: passcodeError ? '1px solid #ef4444' : '1px solid #332d4a',
-              color: '#fff',
-              borderRadius: 4,
+              background: 'var(--fill-antarctica)',
+              border: passcodeError ? '1px solid var(--error)' : '1px solid var(--line)',
+              color: 'var(--ink)',
+              borderRadius: 0,
               marginBottom: '0.5rem',
               fontSize: '0.88rem',
               boxSizing: 'border-box',
@@ -110,7 +109,7 @@ export const DeveloperPasscodeModal: React.FC<DeveloperPasscodeModalProps> = ({
             autoFocus
           />
           {passcodeError && (
-            <div style={{ color: '#ef4444', fontSize: '0.75rem', marginBottom: '0.75rem', fontWeight: 600 }}>
+            <div style={{ color: 'var(--error)', fontSize: '0.75rem', marginBottom: '0.75rem', fontWeight: 600 }}>
               [!] {passcodeError}
             </div>
           )}
@@ -120,10 +119,10 @@ export const DeveloperPasscodeModal: React.FC<DeveloperPasscodeModalProps> = ({
               onClick={handleClose}
               style={{
                 padding: '0.5rem 1rem',
-                background: '#1e1c2b',
+                background: 'var(--fill-antarctica)',
                 border: 'none',
-                color: '#fff',
-                borderRadius: 4,
+                color: 'var(--ink)',
+                borderRadius: 0,
                 cursor: 'pointer',
                 fontSize: '0.8rem',
               }}
@@ -134,11 +133,11 @@ export const DeveloperPasscodeModal: React.FC<DeveloperPasscodeModalProps> = ({
               type="submit"
               style={{
                 padding: '0.5rem 1.25rem',
-                background: 'linear-gradient(135deg, #00f0ff, #0077ff)',
+                background: 'var(--fill-antarctica)',
                 border: 'none',
-                color: '#000',
+                color: 'var(--on-fill)',
                 fontWeight: 700,
-                borderRadius: 4,
+                borderRadius: 0,
                 cursor: 'pointer',
                 fontSize: '0.82rem',
               }}

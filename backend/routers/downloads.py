@@ -5,14 +5,25 @@ import os
 import re
 import time
 import uuid
-from typing import Any, Dict, List, Optional
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
+from fastapi.responses import StreamingResponse
 
 from backend.config import EXPORTS_DIR, logger
-from backend.schemas.downloads import PrepareSourceRequest, RawClipDownloadRequest, RawVideoDownloadRequest
+from backend.schemas.downloads import BatchDownloadRequest, PrepareSourceRequest, RawClipDownloadRequest, RawVideoDownloadRequest
 from backend.utils.local_source import resolve_media_ref
 from backend.services.download_service import (
+    batch_download_jobs,
+    batch_status,
+    cancel_batch_download_job,
+    cleanup_batch_download_job,
+    clip_slice_key,
+    iter_zip_stream,
+    run_batch_download_job,
+    sweep_batch_download_jobs,
+    zip_entry_name,
     cancel_master_source_job,
     cancel_raw_download_job,
     cancel_raw_clip_download_job,
@@ -196,20 +207,26 @@ async def handle_cancel_raw_download(job_id: str):
     return {"job_id": job_id, "cancelled": cancelled}
 
 
-@router.post("/api/download-raw-clip")
-async def handle_download_raw_clip(req: RawClipDownloadRequest, background_tasks: BackgroundTasks, http_request: Request):
-    ref, is_local = resolve_media_ref(http_request, req.video_id, req.video_url, req.source_type)
-    v_url = (req.video_url or "").strip()
+def _resolve_clip_source(http_request: Request, video_id: str, video_url: str, source_type: Optional[str]) -> Tuple[str, bool]:
+    """(v_url, is_local) for slicing clips out of a result's source."""
+    ref, is_local = resolve_media_ref(http_request, video_id, video_url, source_type)
+    v_url = (video_url or "").strip()
     if is_local:
         v_url = ref   # registered, re-validated path: sliced in place, never looked up online
-    elif req.video_id and (req.video_id.startswith("gdrive_") or req.video_id.startswith("upload_")):
+    elif video_id and (video_id.startswith("gdrive_") or video_id.startswith("upload_")):
         if not v_url.startswith("/api/video/"):
-            v_url = f"/api/video/{req.video_id}"
+            v_url = f"/api/video/{video_id}"
     elif not v_url:
-        if req.video_id:
-            v_url = f"https://www.youtube.com/watch?v={req.video_id}"
+        if video_id:
+            v_url = f"https://www.youtube.com/watch?v={video_id}"
     elif not v_url.startswith("http") and not v_url.startswith("/api/video/"):
         v_url = f"https://www.youtube.com/watch?v={v_url}"
+    return v_url, is_local
+
+
+@router.post("/api/download-raw-clip")
+async def handle_download_raw_clip(req: RawClipDownloadRequest, background_tasks: BackgroundTasks, http_request: Request):
+    v_url, is_local = _resolve_clip_source(http_request, req.video_id, req.video_url, req.source_type)
 
     job_id = str(uuid.uuid4())[:8]
     clean_title = re.sub(r'[\\/*?:"<>|]', "", (req.title or "clip").strip()) or "clip"
@@ -231,6 +248,7 @@ async def handle_download_raw_clip(req: RawClipDownloadRequest, background_tasks
         "title": download_title,
         "download_url": None,
         "filename": f"{download_title}.mp4",
+        "slice_key": clip_slice_key(req.video_id, req.start_time, req.end_time, req.aspect_ratio),
         "error": None
     }
 
@@ -262,3 +280,77 @@ async def get_raw_clip_download_status(job_id: str):
 async def handle_cancel_raw_clip_download(job_id: str):
     cancelled = cancel_raw_clip_download_job(job_id)
     return {"job_id": job_id, "cancelled": cancelled}
+
+
+@router.post("/api/clips/batch-download")
+async def handle_batch_download(req: BatchDownloadRequest, background_tasks: BackgroundTasks, http_request: Request):
+    """Starts slicing every listed clip; poll /status, then GET /download for one ZIP."""
+    if not req.clips:
+        raise HTTPException(status_code=400, detail="No clips provided")
+    sweep_batch_download_jobs()
+    v_url, is_local = _resolve_clip_source(http_request, req.video_id, req.video_url, req.source_type)
+    now = time.time()
+    job_id = uuid.uuid4().hex[:10]
+    batch_download_jobs[job_id] = {
+        "job_id": job_id,
+        "state": "running",
+        "done": 0,
+        "total": len(req.clips),
+        "succeeded": 0,
+        "failed": 0,
+        "error": None,
+        "aspect_ratio": req.aspect_ratio,
+        "archive_name": time.strftime("djclippro_clips_%Y%m%d_%H%M%S", time.localtime(now)) + f"_{req.aspect_ratio.replace(':', 'x')}.zip",
+        "names": [zip_entry_name(i, c.title) for i, c in enumerate(req.clips)],
+        "files": [None] * len(req.clips),
+        "errors": [],
+        "sub_jobs": [],
+        "created_files": [],
+        "last_seen": now,
+        "finished_at": None,
+    }
+    background_tasks.add_task(
+        run_batch_download_job, job_id, v_url, req.video_id, [c.model_dump() for c in req.clips],
+        req.cookies, req.proxy, is_local, req.aspect_ratio,
+    )
+    return batch_status(batch_download_jobs[job_id])
+
+
+def _batch_job(job_id: str) -> dict:
+    job = batch_download_jobs.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Batch download not found or expired")
+    return job
+
+
+@router.get("/api/clips/batch-download/status/{job_id}")
+async def get_batch_download_status(job_id: str):
+    job = _batch_job(job_id)
+    job["last_seen"] = time.time()
+    return batch_status(job)
+
+
+@router.post("/api/clips/batch-download/cancel/{job_id}")
+async def handle_cancel_batch_download(job_id: str):
+    return {"job_id": job_id, "cancelled": cancel_batch_download_job(job_id)}
+
+
+@router.get("/api/clips/batch-download/download/{job_id}")
+def download_batch_zip(job_id: str):
+    job = _batch_job(job_id)
+    if job["state"] != "ready":
+        raise HTTPException(status_code=409, detail=f"Batch is {job['state']}, not ready")
+    entries = [(name, Path(f)) for name, f in zip(job["names"], job["files"]) if f and Path(f).is_file()]
+    errors_text = ""
+    if job["errors"]:
+        errors_text = f"{job['failed']} of {job['total']} clips failed to slice:\n\n" + "\n".join(job["errors"]) + "\n"
+
+    def stream():
+        yield from iter_zip_stream(entries, errors_text)
+        cleanup_batch_download_job(job_id)   # only after the last byte; a dropped connection keeps it for the TTL
+
+    return StreamingResponse(
+        stream(),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{job["archive_name"]}"'},
+    )

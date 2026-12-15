@@ -12,7 +12,9 @@ import soundfile as sf
 
 from backend.utils.heatmap import get_average_heatmap_value
 
-DETECTOR_VERSION = 1                   # bump whenever compute_features output changes; stale caches are recomputed
+FEATURES_CACHE_VERSION = 1             # bump whenever compute_features output changes; stale caches are recomputed
+DETECTOR_VERSION = "heuristic-1.0.0"   # bump when scoring/picking changes; recorded in every run log
+FEATURE_SCHEMA_VERSION = 1             # bump when the logged f_* candidate columns change (score_bars features)
 SR = 22050
 N_FFT = 2048
 HOP = 512
@@ -74,6 +76,15 @@ class Moment:
     kind: Kind
     bpm: float
     title: str
+    cand_id: int | None = None     # bar index = candidate id in the run log
+
+
+@dataclass(frozen=True)
+class Candidates:
+    """Every bar is a candidate; pick_moments keeps the best ones. Logged in full as training data."""
+    score: np.ndarray              # ranking score 0-100 per bar (heatmap-blended when a heatmap is given)
+    kinds: list[Kind]
+    features: dict[str, np.ndarray]   # per-bar raw features, logged as f_<name>
 
 
 def extract_audio(src: Path, out_wav: Path) -> Path:
@@ -172,14 +183,14 @@ def compute_features(wav: Path) -> SetFeatures:
 
 
 def save_features(f: SetFeatures, path: Path) -> None:
-    np.savez(path, version=DETECTOR_VERSION, **asdict(f))
+    np.savez(path, version=FEATURES_CACHE_VERSION, **asdict(f))
 
 
 def load_features(path: Path) -> SetFeatures | None:
-    """None when the cache is missing, unreadable, or from another DETECTOR_VERSION (caller recomputes)."""
+    """None when the cache is missing, unreadable, or from another FEATURES_CACHE_VERSION (caller recomputes)."""
     try:
         with np.load(path) as z:
-            if "version" not in z.files or int(z["version"]) != DETECTOR_VERSION:
+            if "version" not in z.files or int(z["version"]) != FEATURES_CACHE_VERSION:
                 return None
             return SetFeatures(**{k: (float(z[k]) if z[k].ndim == 0 else z[k]) for k in z.files if k != "version"})
     except (OSError, ValueError, KeyError, TypeError):
@@ -214,8 +225,8 @@ def _mean(x: np.ndarray, a: int, b: int) -> float:
     return float(seg.mean()) if len(seg) else float("nan")
 
 
-def bar_scores(f: SetFeatures, cfg: DjConfig) -> tuple[np.ndarray, list[Kind]]:
-    """Score every bar 0-100 and label it with its dominant component."""
+def bar_scores(f: SetFeatures, cfg: DjConfig) -> tuple[np.ndarray, list[Kind], dict[str, np.ndarray]]:
+    """Score every bar 0-100, label it with its dominant component, and return the raw (uncapped) components."""
     n = len(f.bars)
     energy = _robust_z(f.rms_db) + _robust_z(f.centroid) + _robust_z(f.onset)
     # Edge-pad: rms_db is negative, so zero-padding made the first/last bars look loud.
@@ -224,6 +235,7 @@ def bar_scores(f: SetFeatures, cfg: DjConfig) -> tuple[np.ndarray, list[Kind]]:
     peak[:EDGE_BARS] = peak[-EDGE_BARS:] = 0.0                      # no fallback peaks on the fade-in / fade-out
 
     scores = np.zeros(n)
+    jumps, rises, dips = np.zeros(n), np.zeros(n), np.zeros(n)
     kinds: list[Kind] = []
     idx = np.arange(16)
     for k in range(n):
@@ -239,6 +251,7 @@ def bar_scores(f: SetFeatures, cfg: DjConfig) -> tuple[np.ndarray, list[Kind]]:
 
         dip = min(_mean(f.low_db, k - 24, k - 8), _mean(f.low_db, k, k + 8)) - _mean(f.low_db, k - 8, k)
         BRK = np.clip(np.nan_to_num(dip) / BREAKDOWN_DB_FULL, 0, 1)
+        jumps[k], rises[k], dips[k] = jump, rise, dip
 
         parts = {
             "drop": cfg.w_drop * J * (0.5 + 0.5 * B) + cfg.w_breakdown * BRK,
@@ -248,17 +261,48 @@ def bar_scores(f: SetFeatures, cfg: DjConfig) -> tuple[np.ndarray, list[Kind]]:
         total_w = cfg.w_drop + cfg.w_breakdown + cfg.w_build + cfg.w_peak
         scores[k] = 100 * sum(parts.values()) / total_w
         kinds.append(max(parts, key=parts.get))  # type: ignore[arg-type]
-    return scores, kinds
+    return scores, kinds, {"jump_db": jumps, "build_rise": rises, "breakdown_dip_db": dips, "peak_rank": peak}
 
 
-def pick_moments(f: SetFeatures, cfg: DjConfig, bar_bonus: np.ndarray | None = None) -> list[Moment]:
+def score_bars(f: SetFeatures, cfg: DjConfig, bar_bonus: np.ndarray | None = None) -> Candidates:
     """bar_bonus: optional 0-1 per bar (e.g. YouTube most-replayed), blended in at cfg.w_heatmap."""
     if f.duration < cfg.min_len:
         raise NoMomentsFound(f"set is shorter than min_len ({f.duration:.0f}s < {cfg.min_len:.0f}s)")
-    scores, kinds = bar_scores(f, cfg)
+    audio, kinds, parts = bar_scores(f, cfg)
+    scores = audio
     if bar_bonus is not None:
         scores = (1 - cfg.w_heatmap) * scores + cfg.w_heatmap * 100 * np.clip(bar_bonus, 0, 1)
+    heat = np.full(len(f.bars), np.nan) if bar_bonus is None else np.asarray(bar_bonus, dtype=float)
+    features = {"low_db": f.low_db, "rms_db": f.rms_db, "centroid": f.centroid, "onset": f.onset,
+                **parts, "audio_score": audio, "heatmap": heat}
+    return Candidates(score=scores, kinds=kinds, features=features)
+
+
+def clip_window(f: SetFeatures, cfg: DjConfig, k: int) -> tuple[float, float]:
+    """(start, end) of the clip bar k would become if picked."""
+    t = float(f.bars[k])
     bar_len = 240.0 / f.bpm
+
+    def bar_at(i: int) -> float:
+        if cfg.snap_to_bar and 0 <= i < len(f.bars):
+            return float(f.bars[i])
+        return t + (i - k) * bar_len
+
+    start = max(0.0, bar_at(k - cfg.pre_roll_bars))
+    end_i = k + cfg.post_roll_bars
+    while bar_at(end_i) - start < cfg.min_len:
+        end_i += 1
+    end = min(bar_at(end_i), start + cfg.max_len, f.duration)
+    start = max(0.0, min(start, end - cfg.min_len))
+    return round(start, 2), round(end, 2)
+
+
+def pick_moments(f: SetFeatures, cfg: DjConfig, bar_bonus: np.ndarray | None = None,
+                 cands: Candidates | None = None) -> list[Moment]:
+    """Best bars, at least min_gap apart. Pass cands (from score_bars) to reuse a scoring pass."""
+    if cands is None:
+        cands = score_bars(f, cfg, bar_bonus)
+    scores, kinds = cands.score, cands.kinds
     labels = {"drop": "Drop", "build": "Build-up", "peak": "Peak"}
 
     picked: list[Moment] = []
@@ -268,23 +312,12 @@ def pick_moments(f: SetFeatures, cfg: DjConfig, bar_bonus: np.ndarray | None = N
         t = float(f.bars[k])
         if any(abs(t - m.hook) < cfg.min_gap for m in picked):
             continue
-
-        def bar_at(i: int) -> float:
-            if cfg.snap_to_bar and 0 <= i < len(f.bars):
-                return float(f.bars[i])
-            return t + (i - k) * bar_len
-
-        start = max(0.0, bar_at(k - cfg.pre_roll_bars))
-        end_i = k + cfg.post_roll_bars
-        while bar_at(end_i) - start < cfg.min_len:
-            end_i += 1
-        end = min(bar_at(end_i), start + cfg.max_len, f.duration)
-        start = max(0.0, min(start, end - cfg.min_len))
+        start, end = clip_window(f, cfg, int(k))
         mm, ss = divmod(int(t), 60)
         picked.append(Moment(
-            start=round(start, 2), end=round(end, 2), hook=round(t, 2),
+            start=start, end=end, hook=round(t, 2),
             score=int(round(scores[k])), kind=kinds[k], bpm=round(f.bpm, 1),
-            title=f"{labels[kinds[k]]} @ {mm:02d}:{ss:02d}",
+            title=f"{labels[kinds[k]]} @ {mm:02d}:{ss:02d}", cand_id=int(k),
         ))
     if not picked:
         raise NoMomentsFound("no bar scored above min_score")

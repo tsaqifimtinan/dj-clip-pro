@@ -3,6 +3,7 @@ import type { AnalyzeResponse, ViralClip } from '../types';
 import { getStoredCookies, hasStoredCookies } from '../utils/cookieUtils';
 import { renderClipClientSide, triggerBrowserDownload } from '../services/clientRenderer';
 import { sourceRoute } from '../utils/renderRouting';
+import { trackClip } from '../shared/telemetry.ts';
 
 interface UseRawDownloadOptions {
   result: AnalyzeResponse | null;
@@ -233,6 +234,7 @@ export function useRawDownload({
         });
         triggerBrowserDownload(blob, `${clip.title} (${tag}).mp4`);
         URL.revokeObjectURL(rawSourceUrl);
+        trackClip(result, clip, 'clip_export', { final_start: clip.start_time, final_end: clip.end_time, format: `raw_${aspectRatio}` });
         setClipDownloadStates(prev => ({
           ...prev,
           [clipKey]: { status: 'ready' }
@@ -332,6 +334,7 @@ export function useRawDownload({
                 [clipKey]: { status: 'ready', percent: 100 }
               }));
               setToastMessage(`✓ ${clip.title} (${tag})`);
+              trackClip(result, clip, 'clip_export', { final_start: clip.start_time, final_end: clip.end_time, format: `raw_${aspectRatio}` });
               const a = document.createElement("a");
               a.href = statusData.download_url;
               a.download = statusData.filename || `${clip.title} (${tag}).mp4`;

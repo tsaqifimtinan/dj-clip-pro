@@ -16,6 +16,7 @@ from backend.routers import (
     media_router,
     render_router,
     system_router,
+    telemetry_router,
 )
 # Re-exports for backwards compatibility
 from backend.schemas.analyze import (
@@ -45,6 +46,7 @@ from backend.services.render_service import (
     BATCH_REQUESTS,
     RENDER_BATCHES,
 )
+from backend.services.download_service import sweep_batch_download_jobs
 from backend.services.system_service import auto_cleanup_expired_files
 
 
@@ -62,6 +64,7 @@ async def background_storage_cleanup_worker():
             max_quota_gb = float(os.environ.get("TEMP_STORAGE_QUOTA_GB", "5.0"))
             max_quota_bytes = int(max_quota_gb * 1024 * 1024 * 1024)
             auto_cleanup_expired_files(max_age_seconds=ttl_seconds, max_storage_bytes=max_quota_bytes)
+            sweep_batch_download_jobs()
         except Exception as e:
             logger.warning(f"[Auto-Cleanup] Background worker encountered an error: {e}")
 
@@ -154,6 +157,7 @@ app.include_router(media_router)
 app.include_router(cookies_router)
 app.include_router(downloads_router)
 app.include_router(system_router)
+app.include_router(telemetry_router)
 
 # Mount built frontend in production container if dist/ exists
 from pathlib import Path

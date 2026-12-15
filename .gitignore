@@ -21,6 +21,8 @@ dist-ssr/
 
 # Logs
 logs/
+# Run artifacts + telemetry (docs/TELEMETRY_PLAN.md), local only
+data/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -55,6 +57,8 @@ backend/temp_clips/
 backend/exports/
 *.ass
 *.mp4
+# Demo site: the only videos kept in git
+!public/demo/**/set.mp4
 *.m4a
 *.webm
 *.mkv
@@ -157,3 +161,6 @@ $RECYCLE.BIN/
 
 # Local "Use file path" registry (local_<id> -> path on this machine)
 backend/local_sources.json
+
+# Iteration reports (scripts/iteration_report.py output), local only
+reports/

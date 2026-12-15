@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import logging
 import os
 import re
@@ -8,7 +9,8 @@ import shutil
 import subprocess
 import time
 import urllib.parse
-from typing import Any, Dict, List, Optional, Union
+import zipfile
+from typing import Any, Dict, Iterator, List, Optional, Tuple, Union
 from urllib.parse import quote
 
 from backend.utils.text import canonical_video_url
@@ -648,6 +650,7 @@ async def run_raw_clip_download_job(
             raw_clip_download_jobs[job_id]["progress_percent"] = 100.0
             raw_clip_download_jobs[job_id]["download_url"] = f"/api/video/{seg_filename}"
             raw_clip_download_jobs[job_id]["filename"] = f"{download_title}.mp4"
+            raw_clip_download_jobs[job_id]["output_path"] = str(out_path)
             logger.info(f"Raw clip '{download_title}' ready at {out_path}")
         else:
             raise RuntimeError("Generated clip file is missing or invalid.")
@@ -660,3 +663,171 @@ async def run_raw_clip_download_job(
         raw_clip_download_jobs[job_id]["error"] = str(e)
     finally:
         raw_clip_download_procs.pop(job_id, None)
+        if raw_clip_download_jobs.get(job_id, {}).get("status") != "ready":
+            out_path.unlink(missing_ok=True)   # cancelled or failed: don't leave a half-written slice behind
+
+
+# ---------------------------------------------------------------------------
+# Batch "Download All" (.zip): slices clips through run_raw_clip_download_job, zips at download time.
+# ---------------------------------------------------------------------------
+BATCH_DOWNLOAD_WORKERS = max(1, int(os.environ.get("BATCH_DOWNLOAD_WORKERS", "2")))
+BATCH_DOWNLOAD_TTL_SECONDS = int(os.environ.get("BATCH_DOWNLOAD_TTL_SECONDS", "1800"))
+BATCH_IDLE_CANCEL_SECONDS = 90   # no status poll for this long = the tab is gone; stop slicing
+batch_download_jobs: Dict[str, dict] = {}
+
+
+def clip_slice_key(video_id: str, start_time: float, end_time: float, aspect_ratio: Optional[str]) -> str:
+    """Identity of a sliced clip; single and batch jobs store it so either can reuse the other's file."""
+    return f"{video_id}|{start_time:.3f}|{end_time:.3f}|{'9:16' if aspect_ratio == '9:16' else '16:9'}"
+
+
+def find_cached_slice(key: str) -> Optional[Path]:
+    for job in list(raw_clip_download_jobs.values()):
+        if job.get("status") == "ready" and job.get("slice_key") == key and job.get("output_path"):
+            p = Path(job["output_path"])
+            if p.is_file():
+                return p
+    return None
+
+
+def zip_entry_name(index: int, title: Optional[str]) -> str:
+    """`001_<name>.mp4`: the index prefix keeps names unique and in clip order."""
+    name = re.sub(r"[^\w\-. ()\[\]]+", "_", (title or "").strip()).strip(" ._")[:80] or "clip"
+    return f"{index + 1:03d}_{name}.mp4"
+
+
+def batch_status(job: dict) -> dict:
+    return {k: job[k] for k in ("job_id", "state", "done", "total", "failed", "succeeded", "error", "archive_name", "aspect_ratio")}
+
+
+async def run_batch_download_job(
+    batch_id: str,
+    v_url: str,
+    video_id: str,
+    clips: List[Dict[str, Any]],
+    cookies_content: Optional[str] = None,
+    proxy: Optional[str] = None,
+    is_local: bool = False,
+    aspect_ratio: Optional[str] = None,
+):
+    job = batch_download_jobs[batch_id]
+    sem = asyncio.Semaphore(BATCH_DOWNLOAD_WORKERS)
+
+    async def one(idx: int, clip: Dict[str, Any]) -> None:
+        async with sem:
+            if job["state"] != "running":
+                return
+            if time.time() - job["last_seen"] > BATCH_IDLE_CANCEL_SECONDS:
+                logger.info(f"Batch download {batch_id}: client stopped polling, cancelling")
+                cancel_batch_download_job(batch_id)
+                return
+            start, end, title = float(clip["start_time"]), float(clip["end_time"]), clip.get("title") or ""
+            key = clip_slice_key(video_id, start, end, aspect_ratio)
+            err = "unknown error"
+            try:
+                path = find_cached_slice(key)
+                if path is None:
+                    sub_id = f"{batch_id}_{idx}"
+                    raw_clip_download_jobs[sub_id] = {"job_id": sub_id, "status": "starting", "slice_key": key, "error": None}
+                    job["sub_jobs"].append(sub_id)
+                    await run_raw_clip_download_job(
+                        sub_id, v_url, video_id, start, end, title, cookies_content, proxy, is_local, aspect_ratio
+                    )
+                    sub = raw_clip_download_jobs.get(sub_id, {})
+                    if sub.get("status") == "ready":
+                        path = Path(sub["output_path"])
+                        job["created_files"].append(str(path))
+                    else:
+                        err = sub.get("error") or err
+            except Exception as e:   # one clip never takes the batch down
+                path, err = None, str(e)
+            if job["state"] != "running":
+                return
+            if path:
+                job["files"][idx] = str(path)
+                job["succeeded"] += 1
+            else:
+                logger.warning(f"Batch download {batch_id}: clip {idx + 1} '{title}' failed: {err}")
+                job["errors"].append(f"{zip_entry_name(idx, title)}  [{start:.2f}s - {end:.2f}s]  {err}")
+                job["failed"] += 1
+            job["done"] += 1
+
+    await asyncio.gather(*(one(i, c) for i, c in enumerate(clips)))
+
+    if job["state"] == "running":
+        if job["succeeded"]:
+            job["state"] = "ready"
+        else:
+            job["state"] = "failed"
+            job["error"] = job["errors"][0] if job["errors"] else "No clips could be sliced."
+    job["finished_at"] = time.time()
+    if job["state"] == "cancelled":
+        cleanup_batch_download_job(batch_id)
+
+
+def cancel_batch_download_job(batch_id: str) -> bool:
+    job = batch_download_jobs.get(batch_id)
+    if not job or job["state"] != "running":
+        return False
+    job["state"] = "cancelled"
+    job["finished_at"] = time.time()
+    # ponytail: kills yt-dlp downloads; a local ffmpeg trim already running finishes, then its file is deleted
+    for sub_id in job["sub_jobs"]:
+        cancel_raw_clip_download_job(sub_id)
+    return True
+
+
+def cleanup_batch_download_job(batch_id: str) -> None:
+    """Deletes the slices this batch made (reused cached slices belong to their own job) and forgets the job."""
+    job = batch_download_jobs.get(batch_id)
+    if not job or job["state"] == "running":
+        return
+    batch_download_jobs.pop(batch_id, None)
+    for sub_id in job["sub_jobs"]:
+        raw_clip_download_jobs.pop(sub_id, None)
+    for f in job["created_files"]:
+        Path(f).unlink(missing_ok=True)
+
+
+def sweep_batch_download_jobs(now: Optional[float] = None) -> None:
+    now = now or time.time()
+    for batch_id, job in list(batch_download_jobs.items()):
+        if job["state"] == "running" and now - job["last_seen"] > BATCH_DOWNLOAD_TTL_SECONDS:
+            cancel_batch_download_job(batch_id)   # runner deletes its files when it unwinds
+        elif job["state"] != "running" and now - (job["finished_at"] or now) > BATCH_DOWNLOAD_TTL_SECONDS:
+            cleanup_batch_download_job(batch_id)
+
+
+class _ChunkSink(io.RawIOBase):
+    """Write-only, unseekable buffer: zipfile writes into it, the generator drains it after each chunk."""
+
+    def __init__(self) -> None:
+        self._chunks: List[bytes] = []
+
+    def writable(self) -> bool:
+        return True
+
+    def write(self, b) -> int:
+        self._chunks.append(bytes(b))
+        return len(b)
+
+    def drain(self) -> bytes:
+        out = b"".join(self._chunks)
+        self._chunks.clear()
+        return out
+
+
+def iter_zip_stream(entries: List[Tuple[str, Path]], errors_text: str = "", chunk_size: int = 1 << 20) -> Iterator[bytes]:
+    """Streams a ZIP_STORED archive (video is already compressed) holding ~1 chunk in memory at a time."""
+    sink = _ChunkSink()
+    with zipfile.ZipFile(sink, "w", zipfile.ZIP_STORED, allowZip64=True) as zf:
+        for arcname, path in entries:
+            zinfo = zipfile.ZipInfo.from_file(path, arcname)   # known size: zip64 headers kick in for >4 GB clips
+            zinfo.compress_type = zipfile.ZIP_STORED
+            with open(path, "rb") as src, zf.open(zinfo, "w") as dst:
+                while chunk := src.read(chunk_size):
+                    dst.write(chunk)
+                    yield sink.drain()
+        if errors_text:
+            zf.writestr("errors.txt", errors_text)
+    yield sink.drain()

@@ -18,6 +18,7 @@ import { GlobalClearModal } from './components/modals/GlobalClearModal';
 import { useSourceForm } from './hooks/useSourceForm';
 import { useVideoPlayer } from './hooks/useVideoPlayer';
 import { useRawDownload } from './hooks/useRawDownload';
+import { useBatchDownload } from './hooks/useBatchDownload';
 import { useHistory } from './hooks/useHistory';
 import { useClipActions } from './hooks/useClipActions';
 import { useClipFilters } from './hooks/useClipFilters';
@@ -25,6 +26,9 @@ import { useAiModels } from './hooks/useAiModels';
 import { useVideoAnalysis } from './hooks/useVideoAnalysis';
 import { useDevAccess } from './hooks/useDevAccess';
 import { useBatchRender } from './hooks/useBatchRender';
+import { DemoSourceTab } from './demo/DemoSourceTab';
+
+const SourceTab = import.meta.env.VITE_DEMO === '1' ? DemoSourceTab : SourceInputTab;
 
 // Lazy-loaded modals to minimize initial bundle size and speed up page load
 const CookiesModal = lazy(() =>
@@ -262,6 +266,16 @@ export default function App() {
     t,
   });
 
+  // "Download All (.zip)" batch job hook
+  const batchDownload = useBatchDownload({
+    result,
+    url: form.url,
+    browserOnly: form.sourceMode === 'upload' && Boolean(form.uploadedVideoFile),
+    setToastMessage,
+    setError: analysis.setError,
+    t,
+  });
+
   // Clip actions & clipboard / exports hook
   const clipActions = useClipActions({
     result,
@@ -453,7 +467,7 @@ export default function App() {
         />
 
         {/* Tab 01: SOURCE INPUT SECTION */}
-        <SourceInputTab
+        <SourceTab
           isActive={workflowTab === 'source'}
           onSubmit={analysis.handleFormSubmit}
           onAnalyze={analysis.handleAnalyze}
@@ -485,6 +499,7 @@ export default function App() {
           stopTracking={player.stopTracking}
           playClip={player.playClip}
           {...rawDownload}
+          {...batchDownload}
           {...clipFilters}
           {...clipActions}
           subtitlesSource={form.subtitlesSource}
