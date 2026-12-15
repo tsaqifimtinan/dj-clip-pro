@@ -126,14 +126,14 @@ def test_stale_feature_cache_is_recomputed_via_router(track_wav: Path):
     from backend.config import UPLOADS_DIR
     from backend.routers.analyze import router
     from backend.routers.dj_analyze import _features_path
-    from backend.services.dj_audio_service import DETECTOR_VERSION
+    from backend.services.dj_audio_service import FEATURES_CACHE_VERSION
 
     upload = UPLOADS_DIR / "upload_d1ca7e5700_cache_test.wav"
     cache = _features_path(upload.stem)
     UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
     shutil.copy(track_wav, upload)
     stale = replace(compute_features(track_wav), bpm=1.0)          # obviously wrong value
-    np.savez(cache, version=DETECTOR_VERSION - 1, **asdict(stale))
+    np.savez(cache, version=FEATURES_CACHE_VERSION - 1, **asdict(stale))
     try:
         app = FastAPI()
         app.include_router(router)
@@ -144,7 +144,7 @@ def test_stale_feature_cache_is_recomputed_via_router(track_wav: Path):
         result = next(e["result"] for e in events if e.get("done"))
         assert abs(result["clips"][0]["bpm"] - BPM) < 3            # recomputed, not the stale 1.0
         with np.load(cache) as z:
-            assert int(z["version"]) == DETECTOR_VERSION and float(z["bpm"]) > 100
+            assert int(z["version"]) == FEATURES_CACHE_VERSION and float(z["bpm"]) > 100
     finally:
         upload.unlink(missing_ok=True)
         cache.unlink(missing_ok=True)

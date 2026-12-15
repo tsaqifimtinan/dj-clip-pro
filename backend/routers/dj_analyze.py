@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import time
 from collections import Counter
 from pathlib import Path
 from typing import AsyncIterator
@@ -11,8 +12,9 @@ from backend.config import TEMP_DIR, logger
 from backend.schemas.analyze import AnalyzeRequest, AnalyzeResponse, DjOptions, HeatmapPoint, ViralClip
 from backend.services.dj_audio_service import (
     AudioDecodeError, DjConfig, Moment, NoMomentsFound, compute_features, energy_curve, extract_audio,
-    heatmap_bonus, load_features, pick_moments, save_features,
+    heatmap_bonus, load_features, pick_moments, save_features, score_bars,
 )
+from backend.services.telemetry.run_artifacts import write_run
 from backend.services.gdrive_service import download_google_drive_video, is_google_drive_url
 from backend.services.youtube_service import download_youtube_audio_file, fetch_video_metadata
 from backend.utils.sse import _sse
@@ -40,11 +42,11 @@ def _features_path(video_id: str) -> Path:
     return TEMP_DIR / f"dj_features_{re.sub(r'[^A-Za-z0-9_-]', '_', video_id)}.npz"
 
 
-def _to_clip(m: Moment, gain_db: float | None = None) -> ViralClip:
+def _to_clip(m: Moment, gain_db: float | None = None, rank: int | None = None) -> ViralClip:
     return ViralClip(
         title=m.title, start_time=m.start, end_time=m.end, hook_time=m.hook, virality_score=m.score,
         key_quotes=[], transcript="", title_suggestion=m.title, caption_suggestion="",
-        hashtag_suggestion="#djset #dj", bpm=m.bpm, kind=m.kind, gain_db=gain_db,
+        hashtag_suggestion="#djset #dj", bpm=m.bpm, kind=m.kind, gain_db=gain_db, cand_id=m.cand_id, rank=rank,
     )
 
 
@@ -127,6 +129,7 @@ async def _run(request: AnalyzeRequest) -> AsyncIterator[str]:
 
     cache = _features_path(video_id)
     features = await asyncio.to_thread(load_features, cache)
+    timings_ms: dict[str, int | None] = {"decode": None, "features": None, "rank": None}   # None = cached
     if features is not None:
         yield _progress(3, 100, 75, "Cached Analysis", "Reusing cached audio features for this set.")
     else:
@@ -138,21 +141,29 @@ async def _run(request: AnalyzeRequest) -> AsyncIterator[str]:
         yield _progress(3, 20, 50, "Decoding Audio", "Decoding to mono 22 kHz...")
         wav = TEMP_DIR / f"{cache.stem}.wav"
         try:
+            t0 = time.perf_counter()
             await asyncio.to_thread(extract_audio, src, wav)
+            timings_ms["decode"] = round((time.perf_counter() - t0) * 1000)
             yield _progress(3, 60, 65, "Analyzing Set", "Beat tracking and scoring drops, build-ups and peaks...")
+            t0 = time.perf_counter()
             features = await asyncio.to_thread(compute_features, wav)
+            timings_ms["features"] = round((time.perf_counter() - t0) * 1000)
         finally:
             wav.unlink(missing_ok=True)   # ponytail: features (KBs) are the cache; the wav (~160 MB/h) is not kept
         await asyncio.to_thread(save_features, features, cache)
 
     cfg = DjConfig(**(request.dj or DjOptions()).model_dump())
+    t0 = time.perf_counter()
     bonus = heatmap_bonus(features, heatmap)
-    moments = pick_moments(features, cfg, bonus)
+    cands = score_bars(features, cfg, bonus)
+    moments = pick_moments(features, cfg, cands=cands)
+    timings_ms["rank"] = round((time.perf_counter() - t0) * 1000)
     yield _progress(4, 80, 92, "Moments Picked", f"Found {len(moments)} moments at {features.bpm:.0f} BPM.")
 
     # Loudness gain per clip, from native-rate audio only. Uploads are a 22 kHz mono analysis copy, so their
     # gain is measured at render time from the clip itself (POST /api/dj/measure-gain).
-    native = None if source_type == "upload" else src or next(TEMP_DIR.glob(f"yt_audio_{video_id}.*"), None)
+    audio_src = src or next(TEMP_DIR.glob(f"yt_audio_{video_id}.*"), None)
+    native = None if source_type == "upload" else audio_src
     gains: list[float | None] = [None] * len(moments)
     if native is not None:
         yield _progress(4, 90, 96, "Measuring Loudness", "Measuring clip loudness (EBU R128)...")
@@ -160,12 +171,16 @@ async def _run(request: AnalyzeRequest) -> AsyncIterator[str]:
             lambda: [measure_clip_gain(native, m.start, m.end - m.start) for m in moments])
         gains = [r["gain_db"] if r else None for r in results]
 
+    run_id = await asyncio.to_thread(
+        write_run, set_id=video_id, source_kind=source_type, audio_path=audio_src, features=features,
+        cfg=cfg, cands=cands, moments=moments, timings_ms=timings_ms)
+
     result = AnalyzeResponse(
         video_id=video_id, title=title, channel=channel, duration=round(features.duration, 2),
         heatmap=[HeatmapPoint(**p) for p in energy_curve(features)],
-        summary=_summary(moments), clips=[_to_clip(m, g) for m, g in zip(moments, gains)], transcript=[],
+        summary=_summary(moments), clips=[_to_clip(m, g, i) for i, (m, g) in enumerate(zip(moments, gains), 1)], transcript=[],
         model=ENGINE, video_url=video_url, source_type=source_type,
-        source_width=width, source_height=height,
+        source_width=width, source_height=height, run_id=run_id,
     )
     logger.info(f"DJ analysis: {video_id} bpm={features.bpm:.1f} moments={len(moments)} heat_blend={bonus is not None}")
     yield _sse({"done": True, "result": result.model_dump()})

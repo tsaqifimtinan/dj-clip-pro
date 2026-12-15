@@ -21,6 +21,8 @@ dist-ssr/
 
 # Logs
 logs/
+# Run artifacts + telemetry (docs/TELEMETRY_PLAN.md), local only
+data/
 *.log
 npm-debug.log*
 yarn-debug.log*
