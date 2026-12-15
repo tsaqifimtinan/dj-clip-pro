@@ -46,7 +46,7 @@ def make_run(logs: Path, run_id, set_id, version, shown, cands=(), duration=3600
 
 
 # One clip per rule. cand -> (events, expected subset of the label, or None for "no label")
-C = {k: clip(k, k, 100.0 * k, 100.0 * k + 30) for k in range(1, 13)}
+C = {k: clip(k, k, 100.0 * k, 100.0 * k + 30) for k in range(1, 15)}
 RULES = {
     1: ([ev("clip_keep", 1, clip=C[1]), ev("clip_reject", 2, clip=C[1], reason="boring"),
          ev("clip_trim", 3, clip=C[1], new_start=101.0, new_end=128.0),
@@ -70,6 +70,15 @@ RULES = {
          {"origin": "app_keep", "quality": 2, "bad_boundary": ["bad_end"]}),
     11: ([ev("clip_reject", 1, clip=C[11], reason="wrong_moment"), ev("clip_caption_copy", 2, clip=C[11])],
          {"origin": "app_reject", "quality": 0, "weight": 1.0}),       # explicit reject beats a weak positive
+    12: ([ev("clip_export", 1, clip=C[12], final_start=1201.0, final_end=1230.0, format="mp4"),
+          ev("clip_reject", 2, clip=C[12], reason="wrong_moment")],
+         {"origin": "app_reject", "quality": 0, "reject_reason": "wrong_moment", "start": 1200.0}),  # latest wins
+    13: ([ev("clip_caption_copy", 1, clip=C[13]), ev("clip_reject", 2, clip=C[13], reason="boring"),
+          ev("clip_export", 3, clip=C[13], final_start=1300.0, final_end=1328.0, format="mp4"),
+          ev("clip_delete", 4, clip=C[13])],
+         {"origin": "app_export", "quality": 3, "end": 1328.0}),       # weak delete after export doesn't apply
+    14: ([ev("clip_keep", 1, clip=C[14]), ev("clip_play_end", 2, clip=C[14], watched_s=0.5, completed=False)],
+         {"origin": "app_keep", "quality": 2, "weight": 1.0}),         # quick skip doesn't undo a keep
 }
 MANUAL_ADD = ev("manual_clip_add", 5, start=2000.0, end=2030.0, nearest_cand_id=None, nearest_cand_rank=None)
 

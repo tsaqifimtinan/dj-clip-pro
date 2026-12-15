@@ -64,13 +64,9 @@ def run_stats(run: Path, manifest: dict, evs: list[dict]) -> Rec:
         clip = ce[0]["clip"]
         rank = clip["rank"]
         ex = [e for e in ce if e["type"] == "clip_export"]
-        dec = [e for e in ce if e["type"] in ("clip_keep", "clip_reject")]
+        dec = [e for e in ce if e["type"] in ("clip_keep", "clip_reject", "clip_export")]
         trim = [e for e in ce if e["type"] == "clip_trim"]
-        outcome = None
-        if ex:
-            outcome = "export"
-        elif dec:
-            outcome = "keep" if dec[-1]["type"] == "clip_keep" else "reject"
+        outcome = dec[-1]["type"].removeprefix("clip_") if dec else None   # latest decision wins (as logs_to_labels)
         if outcome:
             r["decided"] += 1
             r["kept" if outcome != "reject" else "rejected"] += 1

@@ -72,23 +72,23 @@ def resolve_clip(evs: list[dict]) -> Label | None:
     for e in evs:
         by[e["type"]].append(e)
     clip = evs[0]["clip"]
-    decisions = by["clip_keep"] + [e for e in by["clip_reject"] if e["reason"] not in BOUNDARY_REASONS]
+    decisions = by["clip_keep"] + by["clip_export"] + [e for e in by["clip_reject"] if e["reason"] not in BOUNDARY_REASONS]
     decisions.sort(key=lambda e: (e["_ts"], str(e["event_id"])))
+    last = decisions[-1] if decisions else None
     bad_boundary = sorted({e["reason"] for e in by["clip_reject"] if e["reason"] in BOUNDARY_REASONS})
     quick_skip = any(not e["completed"] and e["watched_s"] < QUICK_SKIP_S for e in by["clip_play_end"])
 
     extra: Label = {}
-    # ponytail: explicit keep/reject outranks a caption copy, though §4 lists caption_copy (1) above reject (0):
-    # a weak positive shouldn't overwrite "no, this is wrong".
-    if by["clip_export"]:
+    # ponytail: the latest explicit decision (keep/reject/export) wins, so "exported, then rejected" is a reject.
+    # §4's order (export > keep > caption_copy > reject > weak) only ranks the weak signals: caption_copy and
+    # delete/quick-skip apply only when there is no explicit decision; a weak positive never overrides a "no".
+    if last is not None and last["type"] == "clip_export":
         origin, signal, quality, weight = "app_export", "export", 3, 1.0
-    elif decisions:
-        last = decisions[-1]                                    # changed your mind: latest keep/reject wins
-        if last["type"] == "clip_keep":
-            origin, signal, quality, weight = "app_keep", "keep", 2, 1.0
-        else:
-            origin, signal, quality, weight = "app_reject", "reject", 0, 1.0
-            extra["reject_reason"] = last["reason"]
+    elif last is not None and last["type"] == "clip_keep":
+        origin, signal, quality, weight = "app_keep", "keep", 2, 1.0
+    elif last is not None:
+        origin, signal, quality, weight = "app_reject", "reject", 0, 1.0
+        extra["reject_reason"] = last["reason"]
     elif by["clip_caption_copy"]:
         origin, signal, quality, weight = "app_keep", "caption_copy", 1, WEAK
     elif by["clip_delete"] or quick_skip:
@@ -100,8 +100,8 @@ def resolve_clip(evs: list[dict]) -> Label | None:
     else:
         return None
 
-    if by["clip_export"]:
-        start, end = by["clip_export"][-1]["final_start"], by["clip_export"][-1]["final_end"]
+    if signal == "export":
+        start, end = last["final_start"], last["final_end"]
     elif by["clip_trim"]:
         start, end = by["clip_trim"][-1]["new_start"], by["clip_trim"][-1]["new_end"]
     else:
