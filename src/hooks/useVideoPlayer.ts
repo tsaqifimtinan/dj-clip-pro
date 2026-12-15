@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import type { AnalyzeResponse, ViralClip } from '../types';
 import type { SourceType } from '../utils/renderRouting';
+import { trackClip } from '../shared/telemetry.ts';
 
 interface UseVideoPlayerOptions {
   result: AnalyzeResponse | null;
@@ -14,6 +15,27 @@ export function useVideoPlayer({ result, setActiveClip }: UseVideoPlayerOptions)
   const twitchPlayerRef = useRef<any>(null);
   const trackingInterval = useRef<number | null>(null);
   const clipEndIntervalRef = useRef<number | null>(null);
+  // Telemetry: the clip preview in progress, and how far it got (media time).
+  const resultRef = useRef(result);
+  useEffect(() => { resultRef.current = result; }, [result]);   // before the effects below read it
+  const playingRef = useRef<{ clip: ViralClip; result: AnalyzeResponse | null; pos: number } | null>(null);
+
+  const endPlay = useCallback((completed: boolean) => {
+    const p = playingRef.current;
+    if (!p) return;
+    playingRef.current = null;
+    trackClip(p.result, p.clip, 'clip_play_end', {
+      watched_s: Math.max(0, Math.min(p.pos, p.clip.end_time) - p.clip.start_time), completed,
+    });
+  }, []);
+
+  /** Records the preview position; true once the clip's end is reached (that also closes the play session). */
+  const reachedEnd = useCallback((clip: ViralClip, curr: number) => {
+    if (playingRef.current?.clip === clip) playingRef.current.pos = curr;
+    if (curr < clip.end_time) return false;
+    if (playingRef.current?.clip === clip) endPlay(true);
+    return true;
+  }, [endPlay]);
 
   const stopTracking = useCallback(() => {
     if (trackingInterval.current !== null) {
@@ -220,6 +242,9 @@ export function useVideoPlayer({ result, setActiveClip }: UseVideoPlayerOptions)
   }, []);
 
   const playClip = useCallback((clip: ViralClip) => {
+    endPlay(false);                                   // a preview still running was cut short
+    playingRef.current = { clip, result: resultRef.current, pos: clip.start_time };
+    trackClip(resultRef.current, clip, 'clip_play', { from_s: clip.start_time });
     setActiveClip(clip);
     handleSeek(clip.start_time);
 
@@ -231,7 +256,7 @@ export function useVideoPlayer({ result, setActiveClip }: UseVideoPlayerOptions)
       let curr = 0;
       if (directVideoPlayerRef.current) {
         curr = directVideoPlayerRef.current.currentTime;
-        if (curr >= clip.end_time) {
+        if (reachedEnd(clip, curr)) {
           directVideoPlayerRef.current.pause();
           clearInterval(intervalId);
           if (clipEndIntervalRef.current === intervalId) {
@@ -240,7 +265,7 @@ export function useVideoPlayer({ result, setActiveClip }: UseVideoPlayerOptions)
         }
       } else if (twitchPlayerRef.current && typeof twitchPlayerRef.current.getCurrentTime === 'function') {
         curr = twitchPlayerRef.current.getCurrentTime();
-        if (curr >= clip.end_time) {
+        if (reachedEnd(clip, curr)) {
           twitchPlayerRef.current.pause();
           clearInterval(intervalId);
           if (clipEndIntervalRef.current === intervalId) {
@@ -249,7 +274,7 @@ export function useVideoPlayer({ result, setActiveClip }: UseVideoPlayerOptions)
         }
       } else if (playerRef.current && typeof playerRef.current.getCurrentTime === 'function') {
         curr = playerRef.current.getCurrentTime();
-        if (curr >= clip.end_time) {
+        if (reachedEnd(clip, curr)) {
           playerRef.current.pauseVideo();
           clearInterval(intervalId);
           if (clipEndIntervalRef.current === intervalId) {
@@ -265,7 +290,7 @@ export function useVideoPlayer({ result, setActiveClip }: UseVideoPlayerOptions)
     }, 300);
 
     clipEndIntervalRef.current = intervalId;
-  }, [handleSeek, setActiveClip]);
+  }, [endPlay, handleSeek, reachedEnd, setActiveClip]);
 
   const handleRefreshPlayer = useCallback(() => {
     if (!result) return;
@@ -306,11 +331,12 @@ export function useVideoPlayer({ result, setActiveClip }: UseVideoPlayerOptions)
 
     return () => {
       stopTracking();
+      endPlay(false);
       if (clipEndIntervalRef.current !== null) {
         clearInterval(clipEndIntervalRef.current);
       }
     };
-  }, [initPlayer, result, stopTracking]);
+  }, [endPlay, initPlayer, result, stopTracking]);
 
   return {
     currentTime,

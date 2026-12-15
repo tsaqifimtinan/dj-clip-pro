@@ -10,6 +10,7 @@ import { backgroundPng, renderDjBackground } from '../utils/djBackground';
 import { extractVideoClientMetadata } from '../utils/audioExtractor';
 import { resolveUploadRenderer, sourceRoute, type BrowserRenderer } from '../utils/renderRouting';
 import type { RenderSettings, BatchRenderProgress, SourcePrepProgress, AnalyzeResponse } from '../types';
+import { trackClip } from '../shared/telemetry.ts';
 
 export interface UseBatchRenderProps {
   result: AnalyzeResponse | null;
@@ -124,6 +125,24 @@ export function useBatchRender({
       releaseWakeLock();
     };
   }, [listenToBatchProgress, loading]);
+
+  // Telemetry: clip_export once per rendered clip, only after its render completed (server SSE and browser loop
+  // both report through batchProgress). A merged compilation exports every segment in it.
+  const exportedRef = useRef(new Set<string>());
+  useEffect(() => {
+    const settings = lastRenderSettingsRef.current;
+    if (!batchProgress || !settings || !result) return;
+    const merged = settings.renderMode === 'merged';
+    batchProgress.clips.forEach((status, i) => {
+      const key = `${batchProgress.batch_id}:${i}`;
+      if (status.status !== 'completed' || exportedRef.current.has(key)) return;
+      exportedRef.current.add(key);
+      for (const clip of merged ? settings.selectedClips : [settings.selectedClips[i]]) {
+        if (clip) trackClip(result, clip, 'clip_export', { final_start: clip.start_time, final_end: clip.end_time,
+          format: merged ? 'compilation' : `render_${settings.aspectRatio}` });
+      }
+    });
+  }, [batchProgress, result]);
 
   
 

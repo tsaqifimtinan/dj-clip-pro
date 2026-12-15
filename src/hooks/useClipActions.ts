@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import type { AnalyzeResponse, ViralClip } from '../types';
 import { formatSeconds } from '../utils/formatUtils';
+import { trackClip, trackManualAdd } from '../shared/telemetry.ts';
 
 interface UseClipActionsOptions {
   result: AnalyzeResponse | null;
@@ -74,12 +75,13 @@ Transcript:
     }
 
     navigator.clipboard.writeText(copyText).then(() => {
+      trackClip(result, clip, 'clip_caption_copy');   // DJ clips have no caption field; "copy details" is the post text
       setToastMessage(t.results.copiedDetailsToast(clip.title));
       setTimeout(() => {
         setToastMessage(null);
       }, 3000);
     });
-  }, [setToastMessage, t]);
+  }, [result, setToastMessage, t]);
 
   const handleCopyTimestamp = useCallback((clip: ViralClip, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
@@ -227,6 +229,9 @@ Transcript:
 
   const handleApplyAdjustedClipToResults = useCallback((adjustedClip: ViralClip) => {
     if (result && result.clips && trimmerClip) {
+      if (adjustedClip.start_time !== trimmerClip.start_time || adjustedClip.end_time !== trimmerClip.end_time) {
+        trackClip(result, trimmerClip, 'clip_trim', { new_start: adjustedClip.start_time, new_end: adjustedClip.end_time });
+      }
       const oldKey = `${trimmerClip.start_time}_${trimmerClip.end_time}`;
       const newKey = `${adjustedClip.start_time}_${adjustedClip.end_time}`;
 
@@ -252,6 +257,36 @@ Transcript:
     }
   }, [result, setMarkedClips, setResult, trimmerClip]);
 
+  const handleRemoveClip = useCallback((clip: ViralClip) => {
+    trackClip(result, clip, 'clip_delete');
+    const key = `${clip.start_time}_${clip.end_time}`;
+    setMarkedClips(prev => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    setResult(prev => prev && { ...prev, clips: prev.clips.filter(c => `${c.start_time}_${c.end_time}` !== key) });
+  }, [result, setMarkedClips, setResult]);
+
+  /** A clip the detector didn't suggest (no cand_id), from the timeline playhead. */
+  const handleAddManualClip = useCallback((start: number, end: number) => {
+    if (!result || !(end > start)) return;
+    start = Math.round(start * 100) / 100;
+    end = Math.round(end * 100) / 100;
+    if (result.clips.some(c => c.start_time === start && c.end_time === end)) return;
+    const title = `Manual @ ${formatSeconds(start)}`;
+    const clip: ViralClip = {
+      title, title_suggestion: title, start_time: start, end_time: end, hook_time: start, virality_score: 0,
+      key_quotes: [], transcript: '', caption_suggestion: '', hashtag_suggestion: '#djset #dj',
+      bpm: result.clips.find(c => c.bpm != null)?.bpm ?? null,
+    };
+    trackManualAdd(result, start, end);
+    setResult(prev => prev && { ...prev, clips: [...prev.clips, clip] });
+    setToastMessage(`Added ${title}`);
+    setTimeout(() => setToastMessage(null), 3000);
+  }, [result, setResult, setToastMessage]);
+
   return {
     copyTimestampMenuTarget,
     setCopyTimestampMenuTarget,
@@ -265,5 +300,7 @@ Transcript:
     handleExportSRT,
     handleCopyAllMarkdown,
     handleApplyAdjustedClipToResults,
+    handleRemoveClip,
+    handleAddManualClip,
   };
 }

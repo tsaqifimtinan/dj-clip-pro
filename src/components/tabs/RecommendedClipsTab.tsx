@@ -24,6 +24,11 @@ import type { HistoryEntry, AnalyzeResponse, ViralClip } from '../../types';
 import { sourceRoute } from '../../utils/renderRouting';
 import type { BatchAspectRatio, BatchDownloadStatus } from '../../hooks/useBatchDownload';
 import { formatSeconds, extractHashtagsAndText } from '../../utils/formatUtils';
+import { ClipFeedback, type ClipDecision } from '../ClipFeedback';
+import { isTelemetryEnabled, trackClip } from '../../shared/telemetry.ts';
+import { useResultsTelemetry } from '../../shared/useResultsTelemetry.ts';
+
+const MANUAL_CLIP_SEC = 30;   // "Add clip at playhead" length; trim it afterwards
 
 export interface RecommendedClipsTabProps {
   isActive: boolean;
@@ -104,6 +109,8 @@ export interface RecommendedClipsTabProps {
   copyTimestampScope: 'all' | 'marked';
   setCopyTimestampScope: (scope: 'all' | 'marked') => void;
   handleCopyTimestampsFormat: (format: 'only' | 'with_title' | 'youtube', scope?: 'all' | 'marked', e?: React.MouseEvent) => void;
+  handleRemoveClip: (clip: ViralClip) => void;
+  handleAddManualClip: (start: number, end: number) => void;
   // Panel resizing
   leftPanelHeight: number | null;
   leftPanelRef: React.RefObject<HTMLDivElement | null>;
@@ -186,6 +193,8 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
   copyTimestampScope,
   setCopyTimestampScope,
   handleCopyTimestampsFormat,
+  handleRemoveClip,
+  handleAddManualClip,
   leftPanelHeight,
   leftPanelRef,
   setWorkflowTab,
@@ -193,6 +202,11 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
   const { t } = useLanguage();
   // Why the direct player shows nothing (local file no longer registered, or a codec this browser can't decode).
   const [playerNote, setPlayerNote] = React.useState<string | null>(null);
+  // DJ results: clip editing (add / remove) and, when the run was logged, Keep / Reject feedback.
+  const isDj = !!result?.clips?.some(c => c.kind);
+  const observeClip = useResultsTelemetry(result, isActive);
+  const showFeedback = !!result?.run_id && isTelemetryEnabled();
+  const [decisions, setDecisions] = React.useState<Record<string, ClipDecision>>({});   // `${run_id}:${cand_id}`
 
   const toggleTimestampMenu = (target: 'toolbar' | 'overview', e: React.MouseEvent) => {
     e.stopPropagation();
@@ -1169,6 +1183,20 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                         onSeek={handleSeek}
                         activeClip={activeClip}
                       />
+                      {isDj && (
+                        <button
+                          type="button"
+                          className="clip-feedback-btn"
+                          style={{ alignSelf: 'flex-start' }}
+                          title="Make a clip the detector missed, starting at the playhead"
+                          onClick={() => {
+                            const end = Math.min(result.duration, currentTime + MANUAL_CLIP_SEC);
+                            handleAddManualClip(Math.max(0, end - MANUAL_CLIP_SEC), end);
+                          }}
+                        >
+                          + Add clip at {formatSeconds(currentTime)}
+                        </button>
+                      )}
                     </div>
 
                     {/* AI Summary card */}
@@ -1551,6 +1579,7 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                             <div
                               key={index}
                               id={`clip-card-${index}`}
+                              ref={observeClip(clip)}
                               className={`clip-card clip-result ${isActive ? 'active' : ''}`}
                               onClick={() => {
                                 setActiveClip(clip);
@@ -1710,6 +1739,7 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                                             return `${caption} ${lowercaseHashtags}`;
                                           })();
                                           handleCopyText(captionText, 'Caption');
+                                          trackClip(result, clip, 'clip_caption_copy');
                                         }}
                                         title={t.results.copyCaptionTooltip}
                                         style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
@@ -1829,7 +1859,31 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                                   {isExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                                   {isExpanded ? t.results.hideTranscript : t.results.showTranscript}
                                 </span>
+                                {isDj && (
+                                  <button
+                                    type="button"
+                                    className="form-input"
+                                    style={{ padding: '0.35rem 0.65rem', fontSize: '0.76rem', width: 'auto', borderRadius: 0, cursor: 'pointer', background: 'var(--page)', border: '1px solid var(--line)', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleRemoveClip(clip);
+                                    }}
+                                    title="Remove this clip from the list"
+                                  >
+                                    <Trash2 size={12} />
+                                    Remove
+                                  </button>
+                                )}
                               </div>
+
+                              {showFeedback && clip.cand_id != null && (
+                                <ClipFeedback
+                                  result={result}
+                                  clip={clip}
+                                  decision={decisions[`${result.run_id}:${clip.cand_id}`]}
+                                  setDecision={d => setDecisions(prev => ({ ...prev, [`${result.run_id}:${clip.cand_id}`]: d }))}
+                                />
+                              )}
 
                               {/* Real-time Clip Download Progress Preview */}
                               {(() => {

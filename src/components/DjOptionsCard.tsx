@@ -1,6 +1,7 @@
 import React from 'react';
 import type { AnalysisMode, DjOptions } from '../types';
 import { MAX_CLIP_LEN_SEC, normalizeDjOptions } from '../utils/djOptions';
+import { isDemo, isTelemetryEnabled, setTelemetryEnabled } from '../shared/telemetry.ts';
 
 export const AnalysisModeSwitch: React.FC<{
   mode: AnalysisMode;
@@ -32,6 +33,7 @@ export const DjOptionsCard: React.FC<{
   // Raw value on every keystroke (so Enter-to-submit sends what was typed; the request normalizes it), clamped and
   // ordered on blur. `rev` remounts the uncontrolled inputs so they show the normalized values.
   const [rev, setRev] = React.useState(0);
+  const [telemetry, setTelemetry] = React.useState(isTelemetryEnabled);
   const field = (key: 'min_len' | 'max_len' | 'max_clips') => ({
     defaultValue: options[key],
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -70,6 +72,16 @@ export const DjOptionsCard: React.FC<{
         />
         Snap clip edges to the bar grid
       </label>
+      {!isDemo() && (
+        <label className="dj-options-label dj-options-check">
+          <input
+            type="checkbox"
+            checked={telemetry}
+            onChange={e => { setTelemetryEnabled(e.target.checked); setTelemetry(e.target.checked); }}
+          />
+          Help improve detection (store usage locally)
+        </label>
+      )}
       <span className="dj-options-hint">
         Audio-only detection of drops, build-ups and peaks. No API key needed. Renders use no captions or face tracking.
       </span>

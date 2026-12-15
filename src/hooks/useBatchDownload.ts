@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import type { AnalyzeResponse, ViralClip } from '../types';
 import { getStoredCookies } from '../utils/cookieUtils';
 import { sourceRoute } from '../utils/renderRouting';
+import { trackClip } from '../shared/telemetry.ts';
 import type { Translations } from '../locales/en';
 
 export type BatchAspectRatio = '16:9' | '9:16';
@@ -75,6 +76,10 @@ export function useBatchDownload({ result, url, browserOnly, setToastMessage, se
             a.click();
             a.remove();
             setToastMessage(t.results.batchDownloadSummary(s.succeeded, s.total));
+            // ponytail: the status doesn't say which clips failed, so a partial ZIP exports nothing
+            if (s.succeeded === s.total) {
+              for (const c of clips) trackClip(result, c, 'clip_export', { final_start: c.start_time, final_end: c.end_time, format: `zip_${aspectRatio}` });
+            }
             window.setTimeout(() => setBatchDownload(null), 4000);
           } else {
             setBatchDownload(null);

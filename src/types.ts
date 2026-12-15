@@ -41,6 +41,8 @@ export interface ViralClip {
   bpm?: number | null;
   kind?: 'drop' | 'build' | 'peak' | null;
   gain_db?: number | null;   // DJ: analysis-time loudness gain (YouTube/Drive); null = measure at render time
+  cand_id?: number | null;   // DJ: candidate id in the run log (telemetry)
+  rank?: number | null;      // DJ: 1-based position in the detector's list (telemetry)
 }
 
 export type AnalysisMode = 'transcript' | 'dj';
@@ -68,6 +70,7 @@ export interface AnalyzeResponse {
   source_type?: 'youtube' | 'upload' | 'gdrive' | 'twitch' | 'local';
   source_width?: number;     // 'local': video size; absent = audio-only
   source_height?: number;
+  run_id?: string | null;    // DJ: run log id; absent = this analysis wasn't logged (telemetry off)
 }
 
 export type AspectRatioOption = '9:16' | '1:1' | '4:3' | '16:9' | '16:9_landscape';

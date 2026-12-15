@@ -881,3 +881,15 @@ label[for="manual-subtitle-file"]:hover {
   }
 }
 
+
+/* Clip feedback (telemetry): Keep / Reject + reason chips. Neutral fills; accent only on the selected state. */
+.clip-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5); margin-top: var(--space-10); }
+.clip-feedback-btn {
+  background: var(--surface-muted); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-0);
+  padding: 0.3rem 0.65rem; font: 500 0.76rem/1.2 var(--font-sans); cursor: pointer;
+  transition: border-color var(--dur-fast), background var(--dur-fast);
+}
+.clip-feedback-btn:hover { border-color: var(--ink); }
+.clip-feedback-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.clip-feedback-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.clip-feedback-chip { font-size: 0.72rem; padding: 0.25rem 0.55rem; color: var(--ink-muted); }
