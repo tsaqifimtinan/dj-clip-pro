@@ -1,0 +1,12 @@
+[
+  {
+    "version": "heuristic-1.0.0",
+    "created_at": "2026-12-15T00:00:00Z",
+    "git_commit": "8b485fc",
+    "train_set_ids": [],
+    "feature_schema_version": 1,
+    "offline_metrics": {},
+    "notes": "Rule-based detector (dj_audio_service.DETECTOR_VERSION); nothing trained. Offline metrics pending: no clip_eval.py or fixed test sets yet.",
+    "active": true
+  }
+]

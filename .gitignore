@@ -161,3 +161,6 @@ $RECYCLE.BIN/
 
 # Local "Use file path" registry (local_<id> -> path on this machine)
 backend/local_sources.json
+
+# Iteration reports (scripts/iteration_report.py output), local only
+reports/
