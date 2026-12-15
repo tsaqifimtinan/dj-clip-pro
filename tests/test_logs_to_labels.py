@@ -205,11 +205,13 @@ def two_versions(tmp_path):
             make_run(logs, run, set_id, version, shown,
                      cands=shown + [(99, 5000.0, 5020.0)])
             events += evs
-    # a ranker miss (30 s add around 20 s candidate 99) and a generator miss (no overlap)
-    events += [ev("manual_clip_add", 1, run="r_2026-12-14T10-00-00Z_b000", set_id="s1", start=4995.0, end=5025.0,
-                  nearest_cand_id=99, nearest_cand_rank=40),
-               ev("manual_clip_add", 2, run="r_2026-12-14T10-00-00Z_b000", set_id="s1", start=7000.0, end=7030.0,
-                  nearest_cand_id=99, nearest_cand_rank=40)]
+    # ranker miss: 30 s add covering 20 s candidate 99 (IoU 0.67) and one only half-covering it (12/20 of the
+    # shorter clip, IoU 0.32), its nearest candidate pointing elsewhere; generator miss: overlap below half (8/20)
+    b0 = "r_2026-12-14T10-00-00Z_b000"
+    events += [ev("manual_clip_add", 1, run=b0, set_id="s1", start=4995.0, end=5025.0, nearest_cand_id=99, nearest_cand_rank=40),
+               ev("manual_clip_add", 2, run=b0, set_id="s1", start=5008.0, end=5038.0, nearest_cand_id=1, nearest_cand_rank=1),
+               ev("manual_clip_add", 3, run=b0, set_id="s1", start=5012.0, end=5042.0, nearest_cand_id=99, nearest_cand_rank=40),
+               ev("manual_clip_add", 4, run=b0, set_id="s1", start=7000.0, end=7030.0, nearest_cand_id=99, nearest_cand_rank=40)]
     write_events(logs, events)
     return logs
 
@@ -221,8 +223,8 @@ def test_run_stats_metrics(two_versions):
     old, new = ir.summarize(recs["old-1"], 0), ir.summarize(recs["new-1"], 1)
     assert old["export_rate"]["value"] == pytest.approx(0.1) and new["export_rate"]["value"] == pytest.approx(0.4)
     assert new["keep_rate"]["value"] == pytest.approx(0.8) and old["reject_rate"]["value"] == pytest.approx(0.8)
-    assert new["misses_per_hour"]["value"] == pytest.approx(0.5)            # 2 adds / 4 set-hours
-    assert new["generator_miss"]["value"] == pytest.approx(0.5)             # one far, one near
+    assert new["misses_per_hour"]["value"] == pytest.approx(1.0)            # 4 adds / 4 set-hours
+    assert new["generator_miss"]["value"] == pytest.approx(0.5)             # 2 ranker, 2 generator
     assert new["trim_distance"]["value"] == pytest.approx(2.0)
     assert new["first_export_rank"]["value"] == 1
     assert new["ttfe"]["value"] == pytest.approx(61.0)
@@ -231,6 +233,13 @@ def test_run_stats_metrics(two_versions):
     assert lo <= 0.4 <= hi
     cmp = ir.compare(old, new)
     assert cmp["export_rate"]["verdict"] == "better" and cmp["reject_rate"]["verdict"] == "better"
+
+
+def test_miss_overlap_uses_shorter_clip():
+    assert ir._overlaps((100.0, 120.0), (95.0, 125.0))           # candidate inside the add
+    assert ir._overlaps((100.0, 120.0), (110.0, 140.0))          # exactly half of the shorter clip
+    assert not ir._overlaps((100.0, 120.0), (111.0, 141.0))
+    assert not ir._overlaps((100.0, 120.0), (120.0, 150.0))      # touching edges
 
 
 def test_bootstrap_resamples_sets_not_events(two_versions):

@@ -29,7 +29,7 @@ from logs_to_labels import ROOT, default_logs, load_events  # noqa: E402
 TOP = 10
 DRAWS = 2000
 MIN_SETS = 3        # below this per version there is no online verdict, only numbers
-MISS_IOU = 0.5      # manual add overlapping its nearest candidate less than this = generator miss (else ranker miss)
+MISS_OVERLAP = 0.5  # manual add: ranker miss if ANY candidate overlaps it by >= this share of the shorter clip, else generator miss
 
 Rec = dict[str, Any]
 
@@ -44,6 +44,12 @@ def _candidate_windows(run: Path) -> dict[int, tuple[float, float]]:
     else:
         return {}
     return {int(r["cand_id"]): (float(r["start"]), float(r["end"])) for r in rows}
+
+
+def _overlaps(a: tuple[float, float], b: tuple[float, float]) -> bool:
+    """Share of the shorter clip, not IoU: a 30 s manual add fully covering a 20 s candidate is the same moment."""
+    inter = min(a[1], b[1]) - max(a[0], b[0])
+    return inter > 0 and inter >= MISS_OVERLAP * min(a[1] - a[0], b[1] - b[0])
 
 
 def run_stats(run: Path, manifest: dict, evs: list[dict]) -> Rec:
@@ -93,14 +99,10 @@ def run_stats(run: Path, manifest: dict, evs: list[dict]) -> Rec:
 
     adds = [e for e in evs if e["type"] == "manual_clip_add"]
     if adds:
-        cands = _candidate_windows(run)
+        cands = list(_candidate_windows(run).values())
         for e in adds:
-            w = cands.get(e.get("nearest_cand_id"))  # type: ignore[arg-type]
             r["manual"] += 1
-            # IoU, not edge distance: manual adds are a fixed 30 s, candidate windows ~20 s
-            inter = 0.0 if w is None else max(0.0, min(w[1], e["end"]) - max(w[0], e["start"]))
-            union = 1.0 if w is None else max(w[1], e["end"]) - min(w[0], e["start"])
-            r["gen_miss"] += w is None or inter / union < MISS_IOU
+            r["gen_miss"] += not any(_overlaps(c, (e["start"], e["end"])) for c in cands)
     return r
 
 
