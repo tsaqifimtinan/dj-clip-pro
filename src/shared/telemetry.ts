@@ -102,7 +102,7 @@ export function trackClip<T extends ClipEvent['type']>(
 }
 
 export function trackRunViewed(result: AnalyzeResponse | null): void {
-  if (result?.run_id) track({ type: 'run_viewed', run_id: result.run_id, set_id: result.set_id ?? result.video_id, n_shown: result.clips.length });
+  if (result?.run_id) track({ type: 'run_viewed', run_id: result.run_id, set_id: result.set_id ?? result.video_id, n_shown: result.clips.filter((c) => c.source !== 'manual').length });
 }
 
 export function trackManualAdd(result: AnalyzeResponse | null, start: number, end: number): void {

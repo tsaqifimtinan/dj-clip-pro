@@ -5,6 +5,7 @@ import { getStoredCookies } from '../utils/cookieUtils';
 import { extractAudioFromVideoClient } from '../utils/audioExtractor';
 import { isLocalhostApp, normalizeDjOptions } from '../utils/djOptions';
 import type { SourceType } from '../utils/renderRouting';
+import { loadUserClips, mergeUserClips } from '../shared/userClips.ts';
 
 interface UseVideoAnalysisOptions {
   t: any;
@@ -335,7 +336,8 @@ export function useVideoAnalysis({
       const cachedData = localStorage.getItem(cacheKey);
       if (cachedData) {
         try {
-          const parsedData: AnalyzeResponse = JSON.parse(cachedData);
+          const cached: AnalyzeResponse = JSON.parse(cachedData);
+          const parsedData = mergeUserClips(cached, loadUserClips(cached.video_id));
 
           setLoading(true);
           setError(null);
@@ -559,6 +561,7 @@ export function useVideoAnalysis({
         }
       }
 
+      resultData = mergeUserClips(resultData, loadUserClips(resultData.video_id));
       setResult(resultData);
       setWorkflowTab('clips');
       setLoading(false);

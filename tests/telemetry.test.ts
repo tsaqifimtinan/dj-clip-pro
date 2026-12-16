@@ -112,3 +112,14 @@ test('helpers skip results without a run log and clips without a candidate', () 
   const [e] = _queued() as unknown as { type: string; clip: { clip_id: string; rank: number }; reason: string }[];
   assert.deepEqual([e.type, e.clip.clip_id, e.clip.rank, e.reason], ['clip_reject', `${RUN}:7`, 2, 'boring']);
 });
+
+test('run_viewed: n_shown counts detector clips only, not manual ones', () => {
+  const clip = (i: number, source?: 'manual'): ViralClip => ({
+    title: `Clip ${i}`, start_time: i * 60, end_time: i * 60 + 30, virality_score: 50, key_quotes: [], transcript: '',
+    ...(source ? { source } : { cand_id: i, rank: i + 1 }),
+  });
+  const clips = [...Array.from({ length: 10 }, (_, i) => clip(i)), ...Array.from({ length: 3 }, (_, i) => clip(20 + i, 'manual'))];
+  trackRunViewed({ video_id: 'v', title: 'Set', duration: 3600, heatmap: [], summary: '', clips, run_id: RUN });
+  const events = _queued() as unknown as { type: string; n_shown: number }[];
+  assert.deepEqual(events.map(e => [e.type, e.n_shown]), [['run_viewed', 10]]);
+});

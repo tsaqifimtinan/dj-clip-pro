@@ -285,6 +285,7 @@ export default function App() {
     setMarkedClips,
     setToastMessage,
     t,
+    refreshHistory: historyOps.refreshHistory,
   });
 
   // Filter & sorting hook for clips
