@@ -603,6 +603,14 @@ export const RecommendedClipsTab: React.FC<RecommendedClipsTabProps> = ({
                                 </div>
                                 <div style={{ display: 'flex', gap: '0.65rem', marginTop: '0.25rem', fontSize: '0.74rem', color: 'var(--text-muted)', flexWrap: 'wrap', alignItems: 'center' }}>
                                   <span style={{ color: 'var(--ink)', fontWeight: 600 }}>{t.form.clipsCountMeta(entry.clip_count)}</span>
+                                  {entry.manual_count ? (
+                                    <span
+                                      title={`${entry.manual_count} added by you`}
+                                      style={{ border: '1px solid var(--line)', color: 'var(--ink-muted)', padding: '0 var(--space-5)', borderRadius: 'var(--radius-0)', fontSize: '0.68rem', fontWeight: 600 }}
+                                    >
+                                      {entry.manual_count} manual
+                                    </span>
+                                  ) : null}
                                   <span>•</span>
                                   <span> {entry.duration_pref === 'auto' ? 'Auto' : entry.duration_pref}</span>
                                   <span>•</span>

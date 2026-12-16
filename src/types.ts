@@ -12,6 +12,7 @@ export interface HistoryEntry {
   summary?: string;
   clip_titles?: string[];
   key_quotes?: string[];
+  manual_count?: number;     // saved manual clips included in clip_count
 }
 
 export interface HeatmapPoint {
@@ -43,6 +44,7 @@ export interface ViralClip {
   gain_db?: number | null;   // DJ: analysis-time loudness gain (YouTube/Drive); null = measure at render time
   cand_id?: number | null;   // DJ: candidate id in the run log (telemetry)
   rank?: number | null;      // DJ: 1-based position in the detector's list (telemetry)
+  source?: 'manual';         // added by the user, persisted in cheat_clip_user_clips_<video_id>
 }
 
 export type AnalysisMode = 'transcript' | 'dj';

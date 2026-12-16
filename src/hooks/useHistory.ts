@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import type { AnalyzeResponse, HistoryEntry, ViralClip } from '../types';
 import type { SourceType } from '../utils/renderRouting';
 import { formatSeconds, formatRelativeTime } from '../utils/formatUtils';
+import { loadUserClips, mergeUserClips } from '../shared/userClips.ts';
 
 interface UseHistoryOptions {
   t: any;
@@ -79,9 +80,11 @@ export function useHistory({
         try {
           const raw = localStorage.getItem(key);
           if (!raw) continue;
-          const data: AnalyzeResponse = JSON.parse(raw);
+          const cached: AnalyzeResponse = JSON.parse(raw);
 
-          if (!data || !data.video_id) continue;
+          if (!cached || !cached.video_id) continue;
+          const data = mergeUserClips(cached, loadUserClips(cached.video_id));
+          const manual_count = (data.clips?.length || 0) - (cached.clips?.length || 0);
 
           const video_id = data.video_id;
           const rest = key.substring('cheat_clip_cache_'.length);
@@ -139,6 +142,7 @@ export function useHistory({
             summary: data.summary || '',
             clip_titles,
             key_quotes,
+            manual_count,
           });
         } catch (_) {}
       }
@@ -158,7 +162,8 @@ export function useHistory({
       const raw = localStorage.getItem(cacheKey);
       if (!raw) return;
       try {
-        const data: AnalyzeResponse = JSON.parse(raw);
+        const cached: AnalyzeResponse = JSON.parse(raw);
+        const data = mergeUserClips(cached, loadUserClips(cached?.video_id ?? entry.video_id));
 
         const isGDrive = data.source_type === 'gdrive' || entry.source_type === 'gdrive' || entry.video_id.startsWith('gdrive_');
         const isUpload = data.source_type === 'upload' || entry.source_type === 'upload' || entry.video_id.startsWith('upload_');

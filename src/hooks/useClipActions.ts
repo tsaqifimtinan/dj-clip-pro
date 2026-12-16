@@ -2,6 +2,10 @@ import { useState, useEffect, useCallback } from 'react';
 import type { AnalyzeResponse, ViralClip } from '../types';
 import { formatSeconds } from '../utils/formatUtils';
 import { trackClip, trackManualAdd } from '../shared/telemetry.ts';
+import { addUserClip, removeUserClip, toViralClip, updateUserClip } from '../shared/userClips.ts';
+import type { UserClip } from '../shared/userClips.ts';
+
+const NOT_SAVED = 'Clip not saved: browser storage is full. It will be gone after a reload.';
 
 interface UseClipActionsOptions {
   result: AnalyzeResponse | null;
@@ -11,6 +15,7 @@ interface UseClipActionsOptions {
   setMarkedClips: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
   setToastMessage: (msg: string | null) => void;
   t: any;
+  refreshHistory?: () => void;   // History card counts include manual clips
 }
 
 export function useClipActions({
@@ -21,6 +26,7 @@ export function useClipActions({
   setMarkedClips,
   setToastMessage,
   t,
+  refreshHistory,
 }: UseClipActionsOptions) {
   const [copyTimestampMenuTarget, setCopyTimestampMenuTarget] = useState<'toolbar' | 'overview' | null>(null);
   const [copyTimestampScope, setCopyTimestampScope] = useState<'all' | 'marked'>('all');
@@ -243,6 +249,13 @@ Transcript:
         return next;
       });
 
+      if (trimmerClip.cand_id == null) {   // manual clip: keep the saved copy (bounds and title) in step
+        const ok = updateUserClip(result.video_id, trimmerClip.start_time, trimmerClip.end_time,
+          { start_time: adjustedClip.start_time, end_time: adjustedClip.end_time, title: adjustedClip.title });
+        if (ok) refreshHistory?.();
+        else { setToastMessage(NOT_SAVED); setTimeout(() => setToastMessage(null), 3000); }
+      }
+
       setResult(prev => {
         if (!prev) return prev;
         return {
@@ -255,7 +268,7 @@ Transcript:
         };
       });
     }
-  }, [result, setMarkedClips, setResult, trimmerClip]);
+  }, [refreshHistory, result, setMarkedClips, setResult, setToastMessage, trimmerClip]);
 
   const handleRemoveClip = useCallback((clip: ViralClip) => {
     trackClip(result, clip, 'clip_delete');
@@ -267,7 +280,11 @@ Transcript:
       return next;
     });
     setResult(prev => prev && { ...prev, clips: prev.clips.filter(c => `${c.start_time}_${c.end_time}` !== key) });
-  }, [result, setMarkedClips, setResult]);
+    if (result && clip.cand_id == null) {   // no-op unless it's a saved manual clip
+      if (removeUserClip(result.video_id, clip.start_time, clip.end_time)) refreshHistory?.();
+      else { setToastMessage(NOT_SAVED); setTimeout(() => setToastMessage(null), 3000); }
+    }
+  }, [refreshHistory, result, setMarkedClips, setResult, setToastMessage]);
 
   /** A clip the detector didn't suggest (no cand_id), from the timeline playhead. */
   const handleAddManualClip = useCallback((start: number, end: number) => {
@@ -276,16 +293,19 @@ Transcript:
     end = Math.round(end * 100) / 100;
     if (result.clips.some(c => c.start_time === start && c.end_time === end)) return;
     const title = `Manual @ ${formatSeconds(start)}`;
-    const clip: ViralClip = {
-      title, title_suggestion: title, start_time: start, end_time: end, hook_time: start, virality_score: 0,
-      key_quotes: [], transcript: '', caption_suggestion: '', hashtag_suggestion: '#djset #dj',
+    const saved: UserClip = {
+      start_time: start, end_time: end, title, created_at: new Date().toISOString(),
       bpm: result.clips.find(c => c.bpm != null)?.bpm ?? null,
+      ...(result.run_id ? { run_id: result.run_id } : {}),
     };
+    const clip: ViralClip = toViralClip(saved);
     trackManualAdd(result, start, end);
     setResult(prev => prev && { ...prev, clips: [...prev.clips, clip] });
-    setToastMessage(`Added ${title}`);
+    const ok = addUserClip(result.video_id, saved);
+    if (ok) refreshHistory?.();
+    setToastMessage(ok ? `Added ${title}` : NOT_SAVED);
     setTimeout(() => setToastMessage(null), 3000);
-  }, [result, setResult, setToastMessage]);
+  }, [refreshHistory, result, setResult, setToastMessage]);
 
   return {
     copyTimestampMenuTarget,
